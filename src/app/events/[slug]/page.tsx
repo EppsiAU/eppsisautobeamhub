@@ -1,0 +1,350 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { ArrowLeft, ArrowRight, Calendar, Download, FileText, Flag, MapPin, Users } from 'lucide-react'
+import clsx from 'clsx'
+import {
+  carFor,
+  driverStandings,
+  events,
+  getDriver,
+  getEvent,
+  getRuleset,
+  getTeam,
+} from '@/lib/fixtures'
+import { daysUntil, fmtDate, fmtGap, fmtRange, fmtWeekday } from '@/lib/format'
+import { cdn } from '@/lib/img'
+import { Eyebrow, PosCell, StatusBadge, TeamSwatch } from '@/components/ui'
+import { RegisterButton } from '@/components/RegisterButton'
+
+export function generateStaticParams() {
+  return events.map((e) => ({ slug: e.slug }))
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params
+  const e = getEvent(slug)
+  return e ? { title: e.name, description: e.blurb } : {}
+}
+
+export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params
+  const event = getEvent(slug)
+  if (!event) notFound()
+  const rs = getRuleset(event.rulesetId)!
+  const latest = [...event.rounds].reverse().find((r) => r.results)
+  const standings = driverStandings(event)
+  const reg = event.registration
+  const pct = Math.round((reg.entries / reg.maxEntries) * 100)
+
+  return (
+    <>
+      {/* Header */}
+      <section className="relative isolate overflow-hidden border-b border-line">
+        <img src={cdn(event.image, 1800)} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-50" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink via-ink/80 to-ink/30" />
+        <div className="mx-auto max-w-7xl px-5 pb-12 pt-10 md:px-8 md:pb-16">
+          <Link href="/events" className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-dust hover:text-paper">
+            <ArrowLeft className="size-4" /> Event directory
+          </Link>
+          <div className="mt-16 flex flex-wrap items-center gap-3 md:mt-24">
+            <StatusBadge status={event.status} />
+            <span className="font-mono text-[11px] uppercase tracking-widest text-dust">
+              {event.series} · {event.discipline} · {event.className}
+            </span>
+          </div>
+          <h1 className="rise mt-4 font-display text-[clamp(3.25rem,9vw,7rem)] font-black uppercase leading-[0.86]">
+            {event.name}
+          </h1>
+          <div className="mt-6 flex flex-wrap gap-x-8 gap-y-2 text-dust">
+            <span className="flex items-center gap-2">
+              <Calendar className="size-4 text-signal" /> {fmtRange(event.start, event.end)}
+            </span>
+            <span className="flex items-center gap-2">
+              <MapPin className="size-4 text-signal" /> {event.venueSummary}
+            </span>
+            <span className="flex items-center gap-2">
+              <Users className="size-4 text-signal" /> {reg.entries} entries
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto grid max-w-7xl gap-12 px-5 pt-14 md:px-8 lg:grid-cols-[1fr_360px]">
+        <div className="min-w-0 space-y-20">
+          {/* Overview */}
+          <section>
+            <Eyebrow>Overview</Eyebrow>
+            <div className="mt-5 space-y-4 text-lg leading-relaxed text-dust">
+              {event.description.map((p, i) => (
+                <p key={i} className={i === 0 ? 'text-paper' : ''}>
+                  {p}
+                </p>
+              ))}
+            </div>
+            <p className="mt-6 font-mono text-xs uppercase tracking-widest text-smoke">
+              Organisers · <span className="text-dust">{event.organisers.join(' · ')}</span>
+            </p>
+          </section>
+
+          {/* Schedule */}
+          <section>
+            <Eyebrow>Schedule</Eyebrow>
+            <h2 className="mt-3 font-display text-4xl font-extrabold uppercase">
+              {event.rounds.length > 1 ? `${event.rounds.length} rounds` : 'Event day'}
+            </h2>
+            <ol className="mt-6 border-t border-line">
+              {event.rounds.map((r) => {
+                const winner = r.results ? getDriver(r.results[0][0]) : undefined
+                return (
+                  <li
+                    key={r.round}
+                    className={clsx(
+                      'grid grid-cols-[56px_1fr] items-center gap-x-5 gap-y-1 border-b border-line py-5 sm:grid-cols-[56px_1fr_auto]',
+                      r.status === 'next' && 'bg-signal/[0.06]',
+                    )}
+                  >
+                    <span
+                      className={clsx(
+                        'row-span-2 flex size-12 items-center justify-center border font-display text-2xl font-black sm:row-span-1',
+                        r.status === 'completed' && 'border-paper/40 text-paper',
+                        r.status === 'next' && 'border-signal bg-signal text-ink',
+                        r.status === 'scheduled' && 'border-line text-smoke',
+                      )}
+                    >
+                      {r.round}
+                    </span>
+                    <div>
+                      <p className="font-display text-2xl font-extrabold uppercase leading-none">{r.name}</p>
+                      <p className="mt-1 text-sm text-dust">
+                        {r.venue}
+                        {r.laps ? ` · ${r.laps} laps` : ''}
+                      </p>
+                    </div>
+                    <div className="text-sm sm:text-right">
+                      <p className="font-mono text-xs tabular text-paper">{fmtWeekday(r.date)}</p>
+                      {winner ? (
+                        <p className="mt-1 flex items-center gap-1.5 text-dust sm:justify-end">
+                          <Flag className="size-3.5 text-signal" /> {winner.name}
+                        </p>
+                      ) : r.status === 'next' ? (
+                        <p className="mt-1 font-mono text-[11px] uppercase tracking-widest text-signal">
+                          Next · in {daysUntil(r.date)} days
+                        </p>
+                      ) : null}
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+          </section>
+
+          {/* Results */}
+          {latest?.results && (
+            <section>
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <Eyebrow>Latest classification</Eyebrow>
+                  <h2 className="mt-3 font-display text-4xl font-extrabold uppercase">
+                    {event.rounds.length > 1 ? `R${latest.round} · ` : ''}
+                    {latest.name}
+                  </h2>
+                </div>
+                <Link href={`/results?event=${event.slug}`} className="text-sm text-dust hover:text-signal">
+                  Standings & all rounds →
+                </Link>
+              </div>
+              <div className="mt-6 overflow-x-auto border border-line">
+                <table className="w-full min-w-[560px] text-sm">
+                  <thead>
+                    <tr className="border-b border-line bg-pit text-left font-mono text-[10px] uppercase tracking-widest text-smoke">
+                      <th className="px-4 py-3 font-normal">Pos</th>
+                      <th className="px-4 py-3 font-normal">Driver</th>
+                      <th className="px-4 py-3 font-normal">Car</th>
+                      <th className="px-4 py-3 text-right font-normal">Time / Gap</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {latest.results.map(([id, gap], i) => {
+                      const d = getDriver(id)!
+                      const t = getTeam(d.teamId)
+                      return (
+                        <tr key={id} className="border-b border-line-soft last:border-0">
+                          <td className="px-4 py-2.5">
+                            {gap === 'DNF' ? <span className="font-mono text-xs text-red">DNF</span> : <PosCell pos={i + 1} />}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <span className="flex items-center gap-2.5">
+                              {t && <TeamSwatch color={t.color} />}
+                              <span className="font-medium">{d.name}</span>
+                              {latest.fastestLap?.driverId === id && (
+                                <span className="bg-amber/15 px-1.5 py-0.5 font-mono text-[10px] text-amber" title="Fastest lap">
+                                  FL {latest.fastestLap.time}
+                                </span>
+                              )}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 text-dust">{carFor(id, event)}</td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular">{fmtGap(gap, i === 0)}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* Regulations */}
+          <section>
+            <Eyebrow>Technical regulations</Eyebrow>
+            <div className="mt-3 flex flex-wrap items-baseline gap-3">
+              <h2 className="font-display text-4xl font-extrabold uppercase">{rs.name}</h2>
+              <span className="border border-line px-2 py-0.5 font-mono text-xs text-dust">{rs.version}</span>
+            </div>
+            <p className="mt-3 max-w-2xl text-dust">{rs.summary}</p>
+            <dl className="mt-6 grid grid-cols-2 border-l border-t border-line sm:grid-cols-4">
+              {[
+                ['Power cap', `${rs.maxHpPerTonne} hp/t`],
+                ['Min weight', `${rs.minWeightKg} kg`],
+                ['Max displacement', `${(rs.maxDisplacementCc / 1000).toFixed(1)} L`],
+                ['Tyre limit', `${rs.tyre.maxMm} mm`],
+                ['Model years', `${rs.modelYear.min}–${rs.modelYear.max}`],
+                ['Drivetrain', rs.drivetrains.join(' / ')],
+                ['Quality points', `≤ +${rs.maxQualityPoints}`],
+                ['Price cap', `$${(rs.maxPrice / 1000).toFixed(rs.maxPrice % 1000 ? 1 : 0)}k`],
+              ].map(([k, v]) => (
+                <div key={k} className="border-b border-r border-line p-4">
+                  <dt className="font-mono text-[10px] uppercase tracking-widest text-smoke">{k}</dt>
+                  <dd className="mt-1.5 font-display text-2xl font-extrabold uppercase leading-none">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-6 grid gap-6 md:grid-cols-[1fr_auto] md:items-start">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-widest text-smoke">Version history</p>
+                <ol className="mt-3 space-y-3">
+                  {rs.history.map((h, i) => (
+                    <li key={h.version} className="flex gap-4 text-sm">
+                      <span className={clsx('w-14 shrink-0 font-mono', i === 0 ? 'text-signal' : 'text-smoke')}>{h.version}</span>
+                      <span className="w-24 shrink-0 font-mono text-xs leading-5 text-smoke tabular">{fmtDate(h.date)}</span>
+                      <span className="text-dust">{h.note}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <Link
+                href={`/tools?ruleset=${rs.id}#eligibility`}
+                className="group flex items-center gap-2 border border-paper/30 px-4 py-3 text-sm hover:border-signal"
+              >
+                Check a car against {rs.name}
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+            </div>
+          </section>
+
+          {/* Entry list */}
+          <section>
+            <Eyebrow>Entry list</Eyebrow>
+            <h2 className="mt-3 font-display text-4xl font-extrabold uppercase">
+              {event.entrants.length ? `${event.entrants.length} approved` : 'Grid is empty'}
+            </h2>
+            {event.entrants.length ? (
+              <ul className="mt-6 grid gap-px border border-line bg-line sm:grid-cols-2">
+                {event.entrants.map((id) => {
+                  const d = getDriver(id)!
+                  const t = getTeam(d.teamId)
+                  const st = standings.find((s) => s.driverId === id)
+                  return (
+                    <li key={id} className="flex items-center gap-4 bg-ink px-4 py-3.5">
+                      <span className="w-10 font-display text-2xl font-black text-smoke tabular">#{d.number}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">
+                          {d.name} <span className="font-mono text-xs text-smoke">{d.country}</span>
+                        </p>
+                        <p className="flex items-center gap-1.5 truncate text-xs text-dust">
+                          {t && <TeamSwatch color={t.color} className="h-2.5" />}
+                          {t?.name ?? 'Privateer'} · {carFor(id, event)}
+                        </p>
+                      </div>
+                      {st && st.starts > 0 && <span className="font-mono text-xs text-dust tabular">{st.points} pts</span>}
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <div className="mt-6 border border-dashed border-line p-10 text-center">
+                <p className="text-dust">Registration opens {fmtDate(reg.opens)}. Approved entries appear here.</p>
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Sidebar */}
+        <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
+          <div className="border border-line bg-pit">
+            <div className="kerb h-1.5" />
+            <div className="p-6">
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-smoke">Registration</p>
+              <div className="mt-4 flex items-end justify-between">
+                <span className="font-display text-6xl font-black leading-none tabular">{reg.entries}</span>
+                <span className="pb-1 font-mono text-sm text-dust">/ {reg.maxEntries} places</span>
+              </div>
+              <div className="mt-3 h-1.5 bg-line">
+                <div className="h-full bg-signal" style={{ width: `${pct}%` }} />
+              </div>
+              <dl className="mt-6 space-y-3 text-sm">
+                {[
+                  ['Opens', fmtDate(reg.opens)],
+                  ['Closes', fmtDate(reg.closes)],
+                  ['Vehicle files due', fmtDate(reg.submissionDeadline)],
+                  ['Game version', rs.gameVersion],
+                ].map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-4 border-b border-line-soft pb-3">
+                    <dt className="text-smoke">{k}</dt>
+                    <dd className="text-right font-mono text-xs tabular text-paper">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <RegisterButton status={event.status} opens={fmtDate(reg.opens)} />
+            </div>
+          </div>
+
+          <div className="border border-line">
+            <p className="border-b border-line px-6 py-4 font-mono text-[11px] uppercase tracking-[0.2em] text-smoke">
+              Documents · {event.documents.length}
+            </p>
+            <ul>
+              {event.documents.map((doc) => (
+                <li key={doc.title} className="flex items-start gap-3 border-b border-line-soft px-6 py-4 last:border-0">
+                  <FileText className="mt-0.5 size-4 shrink-0 text-signal" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm leading-snug">{doc.title}</p>
+                    <p className="mt-1 font-mono text-[11px] text-smoke">
+                      {doc.version} · {fmtDate(doc.date)} · PDF {doc.size}
+                    </p>
+                  </div>
+                  <span title="Downloads open with the document library" className="text-smoke">
+                    <Download className="size-4" />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {standings.some((s) => s.starts) && event.rounds.length > 1 && (
+            <Link href={`/results?event=${event.slug}`} className="group block border border-line p-6 hover:border-dust/50">
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-smoke">Championship leader</p>
+              <p className="mt-2 font-display text-3xl font-extrabold uppercase leading-none">
+                {getDriver(standings[0].driverId)?.name}
+              </p>
+              <p className="mt-1 text-sm text-dust">
+                {standings[0].points} pts · {standings[0].wins} win{standings[0].wins === 1 ? '' : 's'}
+              </p>
+            </Link>
+          )}
+        </aside>
+      </div>
+    </>
+  )
+}

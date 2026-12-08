@@ -1,0 +1,138 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #141312;
+  --color-pit: #1b1a18;
+  --color-garage: #232220;
+  --color-line: #33302c;
+  --color-line-soft: #282624;
+  --color-paper: #ede8df;
+  --color-dust: #a39d92;
+  --color-smoke: #6f6a62;
+  --color-signal: #ec6f2d;
+  --color-signal-deep: #b9501b;
+  --color-amber: #dcb24f;
+  --color-green: #86a872;
+  --color-red: #d0564a;
+
+  --font-display: var(--font-shoulders), 'Arial Narrow', sans-serif;
+  --font-sans: var(--font-instrument), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    color-scheme: dark;
+  }
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+  }
+  ::selection {
+    background: var(--color-signal);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+}
+
+/* Fixed grain overlay — non-interactive, never on scrolling containers */
+.grain::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* Track-side kerb stripe */
+.kerb {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--color-signal) 0 10px,
+    var(--color-paper) 10px 20px
+  );
+}
+
+/* Chequered strip */
+.chequer {
+  background-image:
+    linear-gradient(45deg, var(--color-paper) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--color-paper) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--color-paper) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--color-paper) 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+}
+
+/* Faint timing-grid backdrop */
+.timing-grid {
+  background-image:
+    linear-gradient(to right, var(--color-line-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-line-soft) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rise {
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+.live-dot {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+
+@keyframes ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.ticker {
+  animation: ticker 40s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .live-dot,
+  .ticker {
+    animation: none;
+  }
+}
+
+input[type='range'] {
+  accent-color: var(--color-signal);
+}
