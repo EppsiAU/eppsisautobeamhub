@@ -15,7 +15,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     <AuthShell
       eyebrow="Driver accounts"
       title="Back in the paddock"
-      intro="Sign in with your Auto-Beam username and password."
+      intro="Sign in with your Eppsi's Autobeam Hub username and password."
     >
       <AuthForm mode="sign-in" next={target} />
     </AuthShell>

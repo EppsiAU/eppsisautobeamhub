@@ -37,9 +37,9 @@ export const STATUS_LABEL: Record<EventStatus, string> = {
   completed: 'Completed',
 }
 
-/** "Today" for the stubbed data set. Replace with the real date once data is live. */
-export const TODAY = '2026-12-08'
+/** Today's date (UTC) as YYYY-MM-DD. Only call from server-rendered (dynamic) code. */
+export const today = () => new Date().toISOString().slice(0, 10)
 
 export function daysUntil(iso: string) {
-  return Math.round((Date.parse(iso + 'T00:00:00Z') - Date.parse(TODAY + 'T00:00:00Z')) / 86400000)
+  return Math.round((Date.parse(iso + 'T00:00:00Z') - Date.parse(today() + 'T00:00:00Z')) / 86400000)
 }

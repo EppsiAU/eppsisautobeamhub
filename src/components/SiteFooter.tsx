@@ -21,7 +21,7 @@ export function SiteFooter() {
           <ul className="mt-4 space-y-2.5 text-sm">
             <li>
               <a href={DISCORD_URL} target="_blank" rel="noreferrer" className="text-dust hover:text-paper">
-                Auto-Beam Discord
+                Eppsi's Autobeam Hub Discord
               </a>
             </li>
           </ul>
@@ -29,7 +29,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-line-soft">
         <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-2 px-5 py-5 font-mono text-[11px] uppercase tracking-widest text-smoke md:px-8">
-          <span>Auto-Beam · Fan-run competition series</span>
+          <span>Eppsi&apos;s Autobeam Hub · Fan-run competition series</span>
           <span>Not affiliated with Camshaft Software or BeamNG GmbH</span>
         </div>
       </div>

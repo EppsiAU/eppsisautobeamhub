@@ -1,19 +1,16 @@
 import Link from 'next/link'
 import { ArrowRight, Calculator, Gauge, MessageSquare, Ruler, ShieldCheck, Trophy } from 'lucide-react'
-import {
-  announcements,
-  DISCORD_URL,
-  driverStandings,
-  events,
-  getDriver,
-  getEvent,
-  getTeam,
-} from '@/lib/fixtures'
+import { announcements, DISCORD_URL, driverStandings, getDriver, getTeam } from '@/lib/fixtures'
+import { listEvents } from '@/lib/events'
 import { daysUntil, fmtDate, fmtDay, fmtMonth, fmtGap, fmtRange, fmtWeekday } from '@/lib/format'
 import { cdn } from '@/lib/img'
 import { EventCard, Eyebrow, PosCell, SectionHeading, StatusBadge, TeamSwatch } from '@/components/ui'
 
-export default function HomePage() {
+// Events change whenever an admin edits them, so render per request.
+export const dynamic = 'force-dynamic'
+
+export default async function HomePage() {
+  const events = await listEvents()
   const live = events.filter((e) => e.status === 'live')
   const upcoming = events
     .filter((e) => e.status === 'registration' || e.status === 'upcoming')
@@ -22,7 +19,7 @@ export default function HomePage() {
   const featured = live[0]
   const nextRound = featured?.rounds.find((r) => r.status === 'next')
   const lastRound = featured ? [...featured.rounds].reverse().find((r) => r.results) : undefined
-  const standings = featured ? driverStandings(featured).slice(0, 5) : []
+  const standings = featured ? driverStandings(featured).filter((r) => r.starts > 0).slice(0, 5) : []
 
   const tickerItems = [
     ...events.flatMap((e) =>
@@ -32,6 +29,14 @@ export default function HomePage() {
     ),
     ...announcements.map((a) => a.title),
   ]
+  if (!tickerItems.length) {
+    tickerItems.push(
+      ...upcoming.map((e) => `${e.name} · ${fmtRange(e.start, e.end)}`),
+      'Build it in Automation',
+      'Prove it in BeamNG.drive',
+      "Eppsi's Autobeam Hub",
+    )
+  }
 
   return (
     <>
@@ -48,7 +53,7 @@ export default function HomePage() {
 
         <div className="mx-auto grid max-w-7xl gap-12 px-5 pb-16 pt-20 md:px-8 md:pb-24 md:pt-28 lg:grid-cols-[1.25fr_1fr]">
           <div>
-            <Eyebrow className="rise">Season 2026/27 · Automation × ABeamNG.drive</Eyebrow>
+            <Eyebrow className="rise">Eppsi&apos;s Autobeam Hub · Automation × BeamNG.drive</Eyebrow>
             <h1
               className="rise mt-6 font-display text-[clamp(3.5rem,9vw,7.5rem)] font-black uppercase leading-[0.86] tracking-tight"
               style={{ animationDelay: '80ms' }}
@@ -60,7 +65,7 @@ export default function HomePage() {
               <span className="text-signal">Prove it</span> in Beam.
             </h1>
             <p className="rise mt-7 max-w-xl text-lg leading-relaxed text-dust" style={{ animationDelay: '160ms' }}>
-              Every Auto-Beam event, rulebook, result and announcement in one place. No more chasing spreadsheets
+              Every event, rulebook, result and announcement in one place. No more chasing spreadsheets
               and pinned Discord messages.
             </p>
             <div className="rise mt-9 flex flex-wrap gap-3" style={{ animationDelay: '240ms' }}>
@@ -88,8 +93,10 @@ export default function HomePage() {
                 </div>
                 <div className="grid grid-cols-[auto_1fr] gap-5 p-5">
                   <div className="flex flex-col items-center justify-center border border-signal/50 px-4 py-3">
-                    <span className="font-display text-5xl font-black leading-none tabular">{daysUntil(nextRound.date)}</span>
-                    <span className="mt-1 font-mono text-[10px] uppercase tracking-widest text-signal">days</span>
+                    <span className="font-display text-5xl font-black leading-none tabular">{Math.max(0, daysUntil(nextRound.date))}</span>
+                    <span className="mt-1 font-mono text-[10px] uppercase tracking-widest text-signal">
+                      {daysUntil(nextRound.date) === 1 ? 'day' : 'days'}
+                    </span>
                   </div>
                   <div>
                     <p className="font-mono text-[11px] uppercase tracking-widest text-smoke">
@@ -97,11 +104,11 @@ export default function HomePage() {
                     </p>
                     <p className="mt-1 font-display text-3xl font-extrabold uppercase leading-none">{nextRound.name}</p>
                     <p className="mt-2 text-sm text-dust">
-                      {nextRound.venue} · {fmtWeekday(nextRound.date)} · {nextRound.laps} laps
+                      {[nextRound.venue, fmtWeekday(nextRound.date), nextRound.laps && `${nextRound.laps} laps`].filter(Boolean).join(' · ')}
                     </p>
                   </div>
                 </div>
-                {lastRound?.results && (
+                {lastRound?.results && lastRound.results.length > 1 && (
                   <div className="border-t border-line-soft px-5 py-4 text-sm">
                     <span className="font-mono text-[11px] uppercase tracking-widest text-smoke">Last round · </span>
                     <span className="text-dust">
@@ -138,7 +145,11 @@ export default function HomePage() {
               <h3 className="mt-2 font-display text-5xl font-black uppercase leading-none md:text-6xl">{featured.name}</h3>
               <p className="mt-4 max-w-md text-dust">{featured.blurb}</p>
 
-              <ol className="mt-8 grid grid-cols-6 gap-1.5" aria-label="Season progress">
+              <ol
+                className="mt-8 grid gap-1.5"
+                style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(featured.rounds.length, 1), 12)}, minmax(0, 1fr))` }}
+                aria-label="Season progress"
+              >
                 {featured.rounds.map((r) => (
                   <li key={r.round} className="group">
                     <div
@@ -151,7 +162,7 @@ export default function HomePage() {
                       }
                     />
                     <p className="mt-2 font-mono text-[10px] uppercase tracking-wider text-smoke">R{r.round}</p>
-                    <p className="hidden truncate text-xs text-dust sm:block">{r.venue.split(' — ')[0]}</p>
+                    <p className="hidden truncate text-xs text-dust sm:block">{(r.venue || r.name).split(' — ')[0]}</p>
                   </li>
                 ))}
               </ol>
@@ -168,6 +179,9 @@ export default function HomePage() {
                   Full table →
                 </Link>
               </div>
+              {standings.length === 0 && (
+                <p className="px-6 py-10 text-sm text-dust">Standings appear here once the first results are published.</p>
+              )}
               <ul>
                 {standings.map((row, i) => {
                   const d = getDriver(row.driverId)!
@@ -195,19 +209,24 @@ export default function HomePage() {
       {/* ── Upcoming ───────────────────────────────────────── */}
       <section className="mx-auto max-w-7xl px-5 pt-24 md:px-8">
         <SectionHeading eyebrow="Upcoming" title="Get on the grid" href="/events" linkLabel="All events" />
-        <div className="grid gap-5 md:grid-cols-2">
-          {upcoming.map((e, i) => (
-            <EventCard key={e.slug} event={e} index={i} />
-          ))}
-        </div>
+        {upcoming.length ? (
+          <div className="grid gap-5 md:grid-cols-2">
+            {upcoming.map((e, i) => (
+              <EventCard key={e.slug} event={e} index={i} />
+            ))}
+          </div>
+        ) : (
+          <Empty title="Nothing on the calendar yet" body="New events show up here as soon as they're announced. Check the Discord for what's coming next." />
+        )}
       </section>
 
       {/* ── Recently completed ─────────────────────────────── */}
       <section className="mx-auto max-w-7xl px-5 pt-24 md:px-8">
         <SectionHeading eyebrow="Recently completed" title="Chequered flag" href="/results" linkLabel="Results archive" />
-        <div className="divide-y divide-line border-y border-line">
+        {completed.length === 0 && <Empty title="No finished events yet" body="Completed events and their podiums will be listed here." />}
+        <div className={completed.length ? 'divide-y divide-line border-y border-line' : 'hidden'}>
           {completed.map((e) => {
-            const podium = driverStandings(e).slice(0, 3)
+            const podium = driverStandings(e).filter((row) => row.starts > 0).slice(0, 3)
             return (
               <Link
                 key={e.slug}
@@ -230,6 +249,9 @@ export default function HomePage() {
                   <p className="mt-2 text-sm text-dust">{e.blurb}</p>
                 </div>
                 <ol className="grid grid-cols-3 gap-2">
+                  {podium.length === 0 && (
+                    <li className="col-span-3 font-mono text-xs uppercase tracking-widest text-smoke">Results to be published</li>
+                  )}
                   {podium.map((row, i) => {
                     const d = getDriver(row.driverId)!
                     const t = getTeam(d.teamId)
@@ -260,9 +282,12 @@ export default function HomePage() {
       <section className="mx-auto grid max-w-7xl gap-10 px-5 pt-24 md:px-8 lg:grid-cols-[1.6fr_1fr]">
         <div>
           <SectionHeading eyebrow="Race control" title="Announcements" />
+          {announcements.length === 0 && (
+            <Empty title="All quiet in race control" body="Official announcements, bulletins and results notices will appear here." />
+          )}
           <ul className="space-y-px">
             {announcements.map((a) => {
-              const ev = a.eventSlug ? getEvent(a.eventSlug) : undefined
+              const ev = a.eventSlug ? events.find((e) => e.slug === a.eventSlug) : undefined
               return (
                 <li key={a.id} className="grid gap-4 border-l-2 border-line bg-pit p-5 transition-colors hover:border-signal sm:grid-cols-[120px_1fr]">
                   <div className="font-mono text-xs text-smoke">
@@ -303,7 +328,7 @@ export default function HomePage() {
             <MessageSquare className="size-7 text-signal" />
             <h3 className="mt-5 font-display text-3xl font-extrabold uppercase leading-none">Join the paddock</h3>
             <p className="mt-3 text-sm leading-relaxed text-dust">
-              Lobby passwords, live race chat and steward appeals happen on the Auto-Beam Discord.
+              Lobby passwords, live race chat and steward appeals happen on the Discord.
             </p>
             <span className="mt-6 inline-flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-paper">
               Open Discord <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
@@ -341,5 +366,14 @@ export default function HomePage() {
         </aside>
       </section>
     </>
+  )
+}
+
+function Empty({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="border border-dashed border-line px-6 py-14 text-center">
+      <p className="font-display text-3xl font-extrabold uppercase">{title}</p>
+      <p className="mx-auto mt-2 max-w-md text-sm text-dust">{body}</p>
+    </div>
   )
 }

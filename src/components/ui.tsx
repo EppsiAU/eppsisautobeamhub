@@ -69,7 +69,7 @@ export function SectionHeading({
 }
 
 export function EventCard({ event, index = 0 }: { event: CompEvent; index?: number }) {
-  const pct = Math.round((event.registration.entries / event.registration.maxEntries) * 100)
+  const pct = Math.min(100, Math.round((event.registration.entries / Math.max(1, event.registration.maxEntries)) * 100))
   return (
     <Link
       href={`/events/${event.slug}`}

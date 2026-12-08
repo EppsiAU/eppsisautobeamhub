@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
-import { events } from '@/lib/fixtures'
+import { listEvents } from '@/lib/events'
 import { Eyebrow } from '@/components/ui'
 import { EventDirectory } from '@/components/EventDirectory'
 
 export const metadata: Metadata = { title: 'Events' }
+export const dynamic = 'force-dynamic'
 
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  const { status } = await searchParams
+  const [{ status }, events] = await Promise.all([searchParams, listEvents()])
   const counts = {
     live: events.filter((e) => e.status === 'live').length,
     registration: events.filter((e) => e.status === 'registration').length,
@@ -35,7 +36,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           ))}
         </dl>
       </div>
-      <EventDirectory key={status ?? 'all'} initialStatus={status} />
+      <EventDirectory key={status ?? 'all'} events={events} initialStatus={status} />
     </div>
   )
 }

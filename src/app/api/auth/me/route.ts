@@ -4,7 +4,7 @@ import { getCurrentUser } from '@/lib/auth'
 export async function GET() {
   const user = await getCurrentUser()
   return Response.json(
-    { user: user && { username: user.username, displayName: user.displayName } },
+    { user: user && { username: user.username, displayName: user.displayName, isAdmin: user.role === 'admin' } },
     { headers: { 'Cache-Control': 'private, no-store' } },
   )
 }

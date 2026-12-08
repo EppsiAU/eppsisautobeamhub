@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { LogOut } from 'lucide-react'
+import Link from 'next/link'
+import { LogOut, ShieldCheck } from 'lucide-react'
 import { AuthShell } from '@/components/AuthShell'
 import { getCurrentUser } from '@/lib/auth'
 import { signOut } from '@/app/actions/auth'
@@ -15,6 +16,7 @@ export default async function AccountPage() {
   const rows = [
     ['Display name', user.displayName],
     ['Username', `@${user.username}`],
+    ['Role', user.role === 'admin' ? 'Admin' : 'Competitor'],
     ['Member since', fmtDate(user.createdAt.toISOString().slice(0, 10))],
   ]
 
@@ -32,7 +34,15 @@ export default async function AccountPage() {
           </div>
         ))}
       </dl>
-      <form action={signOut} className="mt-6">
+      {user.role === 'admin' && (
+        <Link
+          href="/admin"
+          className="mt-6 flex w-full items-center justify-center gap-2 bg-signal px-4 py-3 font-display text-lg font-bold uppercase tracking-wider text-ink transition-colors hover:bg-paper"
+        >
+          <ShieldCheck className="size-4" /> Manage events
+        </Link>
+      )}
+      <form action={signOut} className="mt-3">
         <button
           type="submit"
           className="flex w-full items-center justify-center gap-2 border border-line px-4 py-3 font-display text-lg font-bold uppercase tracking-wider text-paper transition-colors hover:border-signal hover:text-signal"

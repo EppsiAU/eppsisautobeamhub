@@ -9,8 +9,8 @@ import {
   driverStandings,
   eventsWithResults,
   getDriver,
-  getEvent,
   getTeam,
+  type CompEvent,
   teamCareerRankings,
   teamStandings,
   teams,
@@ -23,8 +23,18 @@ type EventTab = 'drivers' | 'teams' | 'race'
 
 const th = 'px-4 py-3 font-normal'
 
-export function ResultsBoard({ initialEvent, initialView }: { initialEvent?: string; initialView?: string }) {
-  const list = eventsWithResults()
+export function ResultsBoard({
+  events,
+  initialEvent,
+  initialView,
+}: {
+  events: CompEvent[]
+  initialEvent?: string
+  initialView?: string
+}) {
+  // Only called with at least one event that has results (the page shows an empty state otherwise).
+  const list = eventsWithResults(events)
+  const getEvent = (s: string) => list.find((e) => e.slug === s)
   const [view, setView] = useState<View>(initialView === 'drivers' || initialView === 'teams' ? initialView : 'event')
   const [slug, setSlug] = useState(getEvent(initialEvent ?? '') && list.some((e) => e.slug === initialEvent) ? initialEvent! : list[0].slug)
   const [tab, setTab] = useState<EventTab>('drivers')
@@ -35,8 +45,8 @@ export function ResultsBoard({ initialEvent, initialView }: { initialEvent?: str
 
   const standings = useMemo(() => driverStandings(event).filter((r) => r.starts > 0), [event])
   const tStandings = useMemo(() => teamStandings(event), [event])
-  const career = useMemo(() => careerRankings(), [])
-  const teamCareer = useMemo(() => teamCareerRankings(), [])
+  const career = useMemo(() => careerRankings(events), [events])
+  const teamCareer = useMemo(() => teamCareerRankings(events), [events])
 
   const pickEvent = (s: string) => {
     setSlug(s)
@@ -225,7 +235,7 @@ export function ResultsBoard({ initialEvent, initialView }: { initialEvent?: str
               <div className="flex flex-wrap items-baseline justify-between gap-2 border border-b-0 border-line bg-pit px-4 py-3">
                 <p className="font-display text-2xl font-extrabold uppercase">{round.name}</p>
                 <p className="font-mono text-xs text-dust">
-                  {round.venue} · {fmtWeekday(round.date)} · {round.laps} laps
+                  {[round.venue, fmtWeekday(round.date), round.laps && `${round.laps} laps`].filter(Boolean).join(' · ')}
                 </p>
               </div>
               <div className="overflow-x-auto border border-line">
@@ -273,7 +283,7 @@ export function ResultsBoard({ initialEvent, initialView }: { initialEvent?: str
 
       {view === 'drivers' && (
         <div className="mt-8">
-          <p className="mb-5 text-sm text-dust">All classified results across every Auto-Beam event on record.</p>
+          <p className="mb-5 text-sm text-dust">All classified results across every event on record.</p>
           <div className="overflow-x-auto border border-line">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
