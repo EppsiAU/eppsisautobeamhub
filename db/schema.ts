@@ -9,6 +9,8 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash').notNull(),
   // 'admin' can create/manage events and accounts; everyone else is 'user'.
   role: text().notNull().default('user'),
+  /** Lowercase flag code from src/lib/countries.ts (ISO 3166-1 alpha-2, or a UK home nation). Optional. */
+  nationality: text(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 

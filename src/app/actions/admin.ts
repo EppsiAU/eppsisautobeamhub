@@ -7,8 +7,9 @@ import { db } from '../../../db'
 import { events, rounds, sessions, users } from '../../../db/schema'
 import { requireAdmin } from '@/lib/auth'
 import { hashPassword } from '@/lib/password'
-import { parseEventForm } from '@/lib/event-rules'
-import { checkDisplayName, checkPassword, checkUsername, OWNER_USERNAME } from '@/lib/account-rules'
+import { parseEventForm, uploadedImageKey } from '@/lib/event-rules'
+import { deleteHeaderImageIfUnused, headerImageExists } from '@/lib/event-images'
+import { checkDisplayName, checkNationality, checkPassword, checkUsername, OWNER_USERNAME } from '@/lib/account-rules'
 
 export type FormState = { error?: string; ok?: string }
 
@@ -46,6 +47,12 @@ export async function saveEvent(_prev: FormState, form: FormData): Promise<FormS
   const idRaw = str(form, 'id')
   const id = idRaw ? Number(idRaw) : undefined
   if (idRaw && !Number.isInteger(id)) return { error: 'That event no longer exists.' }
+
+  if (uploadedImageKey(fields.image) && !(await headerImageExists(fields.image)))
+    return { error: 'That uploaded image couldn’t be found — upload it again.' }
+
+  // Remember the old header so a replaced upload can be removed after saving.
+  const [previous] = id ? await db.select({ image: events.image }).from(events).where(eq(events.id, id)).limit(1) : []
 
   const slug = await uniqueSlug(wantedSlug, id)
   const roundRows = (eventId: number) =>
@@ -85,6 +92,8 @@ export async function saveEvent(_prev: FormState, form: FormData): Promise<FormS
     })
   }
 
+  if (previous && previous.image !== fields.image) await deleteHeaderImageIfUnused(previous.image)
+
   refreshPublic()
   redirect(`/admin?saved=${savedId}`)
 }
@@ -92,7 +101,10 @@ export async function saveEvent(_prev: FormState, form: FormData): Promise<FormS
 export async function deleteEvent(form: FormData) {
   await requireAdmin()
   const id = Number(str(form, 'id'))
-  if (Number.isInteger(id)) await db.delete(events).where(eq(events.id, id))
+  if (Number.isInteger(id)) {
+    const [gone] = await db.delete(events).where(eq(events.id, id)).returning({ image: events.image })
+    await deleteHeaderImageIfUnused(gone?.image)
+  }
   refreshPublic()
   redirect('/admin?deleted=1')
 }
@@ -103,6 +115,8 @@ export async function createAccount(_prev: FormState, form: FormData): Promise<F
   if (username.error) return { error: username.error }
   const displayName = checkDisplayName(str(form, 'displayName'))
   if (displayName.error) return { error: displayName.error }
+  const nationality = checkNationality(str(form, 'nationality'))
+  if (nationality.error) return { error: nationality.error }
   const password = checkPassword(str(form, 'password'))
   if (password.error) return { error: password.error }
   const role = str(form, 'role') === 'admin' ? 'admin' : 'user'
@@ -112,6 +126,7 @@ export async function createAccount(_prev: FormState, form: FormData): Promise<F
     .values({
       username: username.value!,
       displayName: displayName.value!,
+      nationality: nationality.value,
       passwordHash: await hashPassword(password.value!),
       role,
     })
@@ -134,6 +149,27 @@ export async function setRole(form: FormData) {
     .set({ role })
     .where(and(eq(users.id, id), ne(users.username, OWNER_USERNAME)))
   revalidatePath('/admin/users')
+}
+
+/** Admins can correct another account's display name or nationality (e.g. an offensive name). */
+export async function updateAccountDetails(_prev: FormState, form: FormData): Promise<FormState> {
+  const admin = await requireAdmin('/admin/users')
+  const id = Number(str(form, 'id'))
+  const displayName = checkDisplayName(str(form, 'displayName'))
+  if (displayName.error) return { error: displayName.error }
+  const nationality = checkNationality(str(form, 'nationality'))
+  if (nationality.error) return { error: nationality.error }
+  // Your own details are edited on /account; the owner account is only edited by its owner.
+  if (!Number.isInteger(id) || id === admin.id) return { error: 'You can’t edit this account here.' }
+
+  const [row] = await db
+    .update(users)
+    .set({ displayName: displayName.value!, nationality: nationality.value })
+    .where(and(eq(users.id, id), ne(users.username, OWNER_USERNAME)))
+    .returning({ username: users.username })
+  if (!row) return { error: 'You can’t edit this account here.' }
+  refreshPublic()
+  return { ok: `Saved @${row.username}.` }
 }
 
 export async function resetPassword(_prev: FormState, form: FormData): Promise<FormState> {

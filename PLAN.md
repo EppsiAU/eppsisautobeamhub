@@ -26,7 +26,8 @@ The work is staged so each milestone ships something usable on its own. Mileston
 
 ## 4. User accounts (username + password on Netlify Database)
 - Registration and login — done: `/sign-up`, `/sign-in`, `/account`, sign-out. No email or Discord by design, so there is no self-service password recovery; an admin reset can come with milestone 9.
-- Link an account to a driver profile; profile editing (handle, country, number, bio).
+- Done: users edit their display name and nationality on `/account`; flags show on leaderboards and entry lists.
+- Link an account to a driver profile; remaining profile fields (number, bio).
 - Header "Sign in" becomes live — done.
 
 ## 5. Event registration
@@ -43,7 +44,7 @@ The work is staged so each milestone ships something usable on its own. Mileston
 - Invite members by link or username; roles (captain, driver); leave/remove members.
 
 ## 8. Organiser dashboard
-- Done: admins create, edit and delete events and their round schedules at `/admin` (double-points toggle for scoring).
+- Done: admins create, edit and delete events and their round schedules at `/admin` (double-points toggle for scoring), with built-in or uploaded header images (Blobs).
 - Manage registrations; approve or reject vehicle submissions with notes.
 - Publish announcements; upload documents.
 - Enter results manually per round and publish them (draft → published).

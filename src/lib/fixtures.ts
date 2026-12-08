@@ -80,7 +80,8 @@ export interface Driver {
   id: string
   name: string
   handle: string
-  country: string
+  /** Nationality flag code (see src/lib/countries.ts), taken from the linked account. */
+  country: string | null
   teamId: string | null
   number: number
   joined: string

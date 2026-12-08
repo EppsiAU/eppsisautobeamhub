@@ -11,7 +11,14 @@ import { OWNER_DISPLAY_NAME, OWNER_USERNAME, type Role } from './account-rules'
 export const SESSION_COOKIE = 'ab_session'
 const SESSION_DAYS = 30
 
-export type SessionUser = { id: number; username: string; displayName: string; role: Role; createdAt: Date }
+export type SessionUser = {
+  id: number
+  username: string
+  displayName: string
+  nationality: string | null
+  role: Role
+  createdAt: Date
+}
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
@@ -48,6 +55,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
       id: users.id,
       username: users.username,
       displayName: users.displayName,
+      nationality: users.nationality,
       role: users.role,
       createdAt: users.createdAt,
     })

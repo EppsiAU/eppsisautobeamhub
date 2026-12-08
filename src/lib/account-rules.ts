@@ -1,3 +1,5 @@
+import { isCountryCode } from './countries'
+
 // Shared by the server actions and the forms (for input hints), so keep it free of server imports.
 export const USERNAME_MIN = 3
 export const USERNAME_MAX = 24
@@ -33,4 +35,12 @@ export function checkPassword(pw: string) {
   if (pw.length < PASSWORD_MIN) return { error: `Password must be at least ${PASSWORD_MIN} characters.` }
   if (pw.length > PASSWORD_MAX) return { error: `Password must be ${PASSWORD_MAX} characters or fewer.` }
   return { value: pw }
+}
+
+/** Nationality is optional: an empty value clears it, anything else must be a known flag code. */
+export function checkNationality(raw: string) {
+  const n = raw.trim().toLowerCase()
+  if (!n) return { value: null }
+  if (!isCountryCode(n)) return { error: 'Pick a nationality from the list.' }
+  return { value: n }
 }

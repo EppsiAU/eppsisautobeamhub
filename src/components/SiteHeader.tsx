@@ -127,17 +127,24 @@ export function SiteHeader() {
 
 type HeaderUser = { username: string; displayName: string; isAdmin: boolean } | null
 
+export const PROFILE_CHANGED = 'ab:profile-changed'
+
 /** undefined while loading, null when signed out. Re-checked on navigation so sign-in/out show up immediately. */
 function useSessionUser(path: string) {
   const [user, setUser] = useState<HeaderUser | undefined>(undefined)
   useEffect(() => {
     let live = true
-    fetch('/api/auth/me', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : { user: null }))
-      .then((d: { user: HeaderUser }) => live && setUser(d.user))
-      .catch(() => live && setUser(null))
+    const load = () =>
+      fetch('/api/auth/me', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : { user: null }))
+        .then((d: { user: HeaderUser }) => live && setUser(d.user))
+        .catch(() => live && setUser(null))
+    load()
+    // Fired after the profile form saves, so a new display name shows without navigating.
+    window.addEventListener(PROFILE_CHANGED, load)
     return () => {
       live = false
+      window.removeEventListener(PROFILE_CHANGED, load)
     }
   }, [path])
   return user
