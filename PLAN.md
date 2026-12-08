@@ -49,6 +49,7 @@ The work is staged so each milestone ships something usable on its own. Mileston
 - Publish announcements; upload documents.
 - Done: enter results manually per round at `/admin/events/[id]/results` (accounts or typed names, team, car, time/gap, DNF/DSQ, fastest lap) and publish them (draft → published).
 - Done: create, edit, duplicate and delete rulesets at `/admin/rulesets`; changing the version publishes a new revision with a change note.
+- Done: detailed technical rules per ruleset (body/chassis/panel materials, engine placement, drive type and AWD power split, gearbox and max gears, differentials, suspension per axle, tyre compounds, specific max tyre spec, rim materials, brakes per axle, aero score or frontal area/downforce limits, max power, price cap and required traction aids), shown on event pages and checked by the eligibility calculator.
 
 ## 9. Administration & security
 - Done: `admin` vs `user` role on `users`, admin account management at `/admin/users` (create accounts, promote/demote, reset passwords).

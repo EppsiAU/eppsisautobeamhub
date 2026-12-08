@@ -2,6 +2,7 @@ import { asc, eq } from 'drizzle-orm'
 import { db } from '../../db'
 import { rulesets, type RulesetRow } from '../../db/schema'
 import type { Ruleset } from './fixtures'
+import { normaliseTech } from './tech'
 
 export function toRuleset(r: RulesetRow): Ruleset {
   return {
@@ -26,6 +27,7 @@ export function toRuleset(r: RulesetRow): Ruleset {
     maxQualityPoints: r.maxQualityPoints,
     maxPrice: r.maxPrice,
     gameVersion: r.gameVersion,
+    tech: normaliseTech(r.tech),
     history: r.history,
   }
 }

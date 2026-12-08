@@ -4,10 +4,34 @@ import { useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { Check, Gauge, RotateCcw, Ruler, Scale, ShieldCheck, X } from 'lucide-react'
 import { ALL_ASPIRATIONS, ALL_DRIVETRAINS, ALL_FUELS, type Ruleset } from '@/lib/fixtures'
-import { eligibility, HP_TO_KW, maxHorsepower, maxTyreWidth, powerToWeight, type VehicleSpec } from '@/lib/regs'
+import { eligibility, HP_TO_KW, maxHorsepower, maxTyreWidth, powerCappedAbsolute, powerToWeight, type VehicleSpec } from '@/lib/regs'
+import {
+  ALL_TYRE_COMPOUNDS,
+  BODY_TYPES,
+  BRAKE_TYPES,
+  CHASSIS_DESIGNS,
+  CHASSIS_MATERIALS,
+  DIFFERENTIALS,
+  ENGINE_PLACEMENTS,
+  GEARBOXES,
+  isAwd,
+  PANEL_MATERIALS,
+  RIM_MATERIALS,
+  SUSPENSIONS,
+  TRACTION_AIDS,
+} from '@/lib/tech'
+
+const first = (allowed: string[], all: string[]) => allowed[0] ?? all[0]
 
 const defaultsFor = (rs: Ruleset): VehicleSpec => {
   const w = rs.minWeightKg + 40
+  const t = rs.tech
+  const area = t.maxFrontalAreaM2 != null ? Math.min(t.maxFrontalAreaM2, 2) : 2
+  const downforce = t.aeroScoreEnabled
+    ? Math.floor(t.maxAeroScore * area * 0.9)
+    : t.maxDownforceKg != null
+      ? Math.floor(t.maxDownforceKg * 0.9)
+      : 50
   return {
     weightKg: w,
     hp: maxHorsepower(rs, w) - 6,
@@ -20,6 +44,30 @@ const defaultsFor = (rs: Ruleset): VehicleSpec => {
     rearTyreMm: maxTyreWidth(rs, w, 'rear') - 10,
     qualityPoints: 0,
     price: Math.round((rs.maxPrice * 0.88) / 100) * 100,
+    bodyType: first(t.bodyTypes, BODY_TYPES),
+    chassisDesign: first(t.chassisDesigns, CHASSIS_DESIGNS),
+    chassisMaterial: first(t.chassisMaterials, CHASSIS_MATERIALS),
+    panelMaterial: first(t.panelMaterials, PANEL_MATERIALS),
+    enginePlacement: first(t.enginePlacements, ENGINE_PLACEMENTS),
+    frontSuspension: first(t.frontSuspensions, SUSPENSIONS),
+    rearSuspension: first(t.rearSuspensions, SUSPENSIONS),
+    gearbox: first(t.gearboxes, GEARBOXES),
+    gears: Math.min(6, t.maxGears),
+    differential: first(t.differentials, DIFFERENTIALS),
+    frontSplitPct: Math.round((t.powerSplit.minFrontPct + t.powerSplit.maxFrontPct) / 2),
+    tyreCompound: first(t.tyreCompounds, ALL_TYRE_COMPOUNDS),
+    rimMaterial: first(t.rimMaterials, RIM_MATERIALS),
+    rimIn: Math.min(17, t.tyreSpec.maxRimIn),
+    profilePct: Math.max(45, t.tyreSpec.minProfilePct),
+    frontBrake: first(t.frontBrakes.types, BRAKE_TYPES),
+    frontBrakeMm: Math.min(300, t.frontBrakes.maxDiameterMm ?? 300),
+    frontPistons: Math.min(2, t.frontBrakes.maxPistons ?? 2),
+    rearBrake: first(t.rearBrakes.types, BRAKE_TYPES),
+    rearBrakeMm: Math.min(280, t.rearBrakes.maxDiameterMm ?? 280),
+    rearPistons: Math.min(1, t.rearBrakes.maxPistons ?? 1),
+    downforceKg: downforce,
+    frontalAreaM2: area,
+    aids: t.tractionAidsEnabled ? [...t.tractionAids] : [],
   }
 }
 
@@ -144,6 +192,15 @@ function SelectField({ label, value, options, allowed, onChange }: { label: stri
   )
 }
 
+function SpecGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="mb-3 border-b border-line pb-2 font-mono text-[11px] uppercase tracking-[0.2em] text-dust">{title}</p>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+    </div>
+  )
+}
+
 /* ── Max horsepower + max tyre width ─────────────────────── */
 function LimitsCard({ rs }: { rs: Ruleset }) {
   const [weight, setWeight] = useState(rs.minWeightKg + 100)
@@ -208,9 +265,19 @@ function LimitsCard({ rs }: { rs: Ruleset }) {
           </div>
         </div>
         <p className="mt-4 font-mono text-[11px] leading-relaxed text-smoke">
-          Power = {rs.maxHpPerTonne} hp/t × max(weight, {rs.minWeightKg} kg), rounded down. Tyres = base{' '}
-          {rs.tyre.frontBaseMm}/{rs.tyre.rearBaseMm} mm + {rs.tyre.perHundredKgMm} mm per 100 kg above {rs.tyre.refWeightKg} kg,
-          floored to 5 mm, capped at {rs.tyre.maxMm} mm.
+          Power = {rs.maxHpPerTonne} hp/t × max(weight, {rs.minWeightKg} kg), rounded down
+          {rs.tech.maxPowerEnabled && <>, never more than {rs.tech.maxPowerHp} hp{powerCappedAbsolute(rs, w) && ' (the absolute cap applies at this weight)'}</>}.{' '}
+          {rs.tech.tyreSpecEnabled ? (
+            <>
+              Tyres = fixed spec: {rs.tech.tyreSpec.frontMaxMm}/{rs.tech.tyreSpec.rearMaxMm} mm wide at most, rims up to{' '}
+              {rs.tech.tyreSpec.maxRimIn} in, profile {rs.tech.tyreSpec.minProfilePct}% or higher.
+            </>
+          ) : (
+            <>
+              Tyres = base {rs.tyre.frontBaseMm}/{rs.tyre.rearBaseMm} mm + {rs.tyre.perHundredKgMm} mm per 100 kg above{' '}
+              {rs.tyre.refWeightKg} kg, floored to 5 mm, capped at {rs.tyre.maxMm} mm.
+            </>
+          )}
         </p>
       </Card>
     </div>
@@ -280,29 +347,99 @@ function PowerToWeightCard({ rs }: { rs: Ruleset }) {
 /* ── Eligibility ─────────────────────────────────────────── */
 function EligibilityCard({ rs }: { rs: Ruleset }) {
   const [v, setV] = useState<VehicleSpec>(() => defaultsFor(rs))
+  const t = rs.tech
   const set = <K extends keyof VehicleSpec>(k: K) => (val: VehicleSpec[K]) => setV((s) => ({ ...s, [k]: val }))
-  const complete = Object.values(v).every((x) => typeof x === 'string' || Number.isFinite(x))
+  const complete = Object.values(v).every((x) => typeof x === 'string' || Array.isArray(x) || Number.isFinite(x))
   const checks = useMemo(() => (complete ? eligibility(rs, v) : []), [rs, v, complete])
   const fails = checks.filter((c) => !c.pass)
 
   return (
     <Card id="eligibility" icon={ShieldCheck} title="Vehicle eligibility check" kicker={`${rs.name} ${rs.version}`}>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <NumberField label="Weight" unit="kg" value={v.weightKg} onChange={set('weightKg')} />
-        <NumberField label="Power" unit="hp" value={v.hp} onChange={set('hp')} />
-        <NumberField label="Displacement" unit="cc" value={v.displacementCc} onChange={set('displacementCc')} />
-        <NumberField label="Model / trim year" value={v.modelYear} onChange={set('modelYear')} />
-        <NumberField label="Front tyre width" unit="mm" value={v.frontTyreMm} onChange={set('frontTyreMm')} step={5} />
-        <NumberField label="Rear tyre width" unit="mm" value={v.rearTyreMm} onChange={set('rearTyreMm')} step={5} />
-        <NumberField label="Quality points (total)" value={v.qualityPoints} onChange={set('qualityPoints')} />
-        <NumberField label="Price" unit="$" value={v.price} onChange={set('price')} step={100} />
-        <SelectField label="Drivetrain" value={v.drivetrain} options={ALL_DRIVETRAINS} allowed={rs.drivetrains} onChange={set('drivetrain')} />
-        <SelectField label="Aspiration" value={v.aspiration} options={ALL_ASPIRATIONS} allowed={rs.aspirations} onChange={set('aspiration')} />
-        <SelectField label="Fuel" value={v.fuel} options={ALL_FUELS} allowed={rs.fuels} onChange={set('fuel')} />
-        <div className="flex items-end">
+      <div className="space-y-6">
+        <SpecGroup title="Basics">
+          <NumberField label="Weight" unit="kg" value={v.weightKg} onChange={set('weightKg')} />
+          <NumberField label="Power" unit="hp" value={v.hp} onChange={set('hp')} />
+          <NumberField label="Displacement" unit="cc" value={v.displacementCc} onChange={set('displacementCc')} />
+          <NumberField label="Model / trim year" value={v.modelYear} onChange={set('modelYear')} />
+          <NumberField label="Quality points (total)" value={v.qualityPoints} onChange={set('qualityPoints')} />
+          {t.priceCapEnabled && <NumberField label="Price" unit="$" value={v.price} onChange={set('price')} step={100} />}
+        </SpecGroup>
+        <SpecGroup title="Body & chassis">
+          <SelectField label="Body type" value={v.bodyType} options={BODY_TYPES} allowed={t.bodyTypes} onChange={set('bodyType')} />
+          <SelectField label="Chassis design" value={v.chassisDesign} options={CHASSIS_DESIGNS} allowed={t.chassisDesigns} onChange={set('chassisDesign')} />
+          <SelectField label="Chassis material" value={v.chassisMaterial} options={CHASSIS_MATERIALS} allowed={t.chassisMaterials} onChange={set('chassisMaterial')} />
+          <SelectField label="Panel material" value={v.panelMaterial} options={PANEL_MATERIALS} allowed={t.panelMaterials} onChange={set('panelMaterial')} />
+          <SelectField label="Front suspension" value={v.frontSuspension} options={SUSPENSIONS} allowed={t.frontSuspensions} onChange={set('frontSuspension')} />
+          <SelectField label="Rear suspension" value={v.rearSuspension} options={SUSPENSIONS} allowed={t.rearSuspensions} onChange={set('rearSuspension')} />
+        </SpecGroup>
+        <SpecGroup title="Engine & drivetrain">
+          <SelectField label="Engine placement" value={v.enginePlacement} options={ENGINE_PLACEMENTS} allowed={t.enginePlacements} onChange={set('enginePlacement')} />
+          <SelectField label="Aspiration" value={v.aspiration} options={ALL_ASPIRATIONS} allowed={rs.aspirations} onChange={set('aspiration')} />
+          <SelectField label="Fuel" value={v.fuel} options={ALL_FUELS} allowed={rs.fuels} onChange={set('fuel')} />
+          <SelectField label="Drive type" value={v.drivetrain} options={ALL_DRIVETRAINS} allowed={rs.drivetrains} onChange={set('drivetrain')} />
+          {isAwd(v.drivetrain) && (
+            <NumberField label="Power split (front)" unit="%" value={v.frontSplitPct} onChange={set('frontSplitPct')} min={0} max={100} />
+          )}
+          <SelectField label="Gearbox" value={v.gearbox} options={GEARBOXES} allowed={t.gearboxes} onChange={set('gearbox')} />
+          <NumberField label="Gears" value={v.gears} onChange={set('gears')} min={1} max={10} invalid={v.gears > t.maxGears} />
+          <SelectField label="Differential" value={v.differential} options={DIFFERENTIALS} allowed={t.differentials} onChange={set('differential')} />
+        </SpecGroup>
+        <SpecGroup title="Tyres & wheels">
+          <SelectField label="Tyre compound" value={v.tyreCompound} options={ALL_TYRE_COMPOUNDS} allowed={t.tyreCompounds} onChange={set('tyreCompound')} />
+          <NumberField label="Front tyre width" unit="mm" value={v.frontTyreMm} onChange={set('frontTyreMm')} step={5} />
+          <NumberField label="Rear tyre width" unit="mm" value={v.rearTyreMm} onChange={set('rearTyreMm')} step={5} />
+          {t.tyreSpecEnabled && (
+            <>
+              <NumberField label="Largest rim" unit="in" value={v.rimIn} onChange={set('rimIn')} />
+              <NumberField label="Lowest tyre profile" unit="%" value={v.profilePct} onChange={set('profilePct')} step={5} />
+            </>
+          )}
+          <SelectField label="Rim material" value={v.rimMaterial} options={RIM_MATERIALS} allowed={t.rimMaterials} onChange={set('rimMaterial')} />
+        </SpecGroup>
+        <SpecGroup title="Brakes">
+          <SelectField label="Front brakes" value={v.frontBrake} options={BRAKE_TYPES} allowed={t.frontBrakes.types} onChange={set('frontBrake')} />
+          <NumberField label="Front size" unit="mm" value={v.frontBrakeMm} onChange={set('frontBrakeMm')} />
+          <NumberField label="Front pistons" value={v.frontPistons} onChange={set('frontPistons')} min={1} />
+          <SelectField label="Rear brakes" value={v.rearBrake} options={BRAKE_TYPES} allowed={t.rearBrakes.types} onChange={set('rearBrake')} />
+          <NumberField label="Rear size" unit="mm" value={v.rearBrakeMm} onChange={set('rearBrakeMm')} />
+          <NumberField label="Rear pistons" value={v.rearPistons} onChange={set('rearPistons')} min={1} />
+        </SpecGroup>
+        {(t.aeroScoreEnabled || t.maxFrontalAreaM2 != null || t.maxDownforceKg != null || t.tractionAidsEnabled) && (
+          <SpecGroup title="Aero & aids">
+            {(t.aeroScoreEnabled || t.maxDownforceKg != null) && (
+              <NumberField label="Total downforce" unit="kg" value={v.downforceKg} onChange={set('downforceKg')} min={0} />
+            )}
+            {(t.aeroScoreEnabled || t.maxFrontalAreaM2 != null) && (
+              <NumberField label="Frontal area" unit="m²" value={v.frontalAreaM2} onChange={set('frontalAreaM2')} min={0} step={0.01} />
+            )}
+            {t.tractionAidsEnabled && (
+              <fieldset className="sm:col-span-2 lg:col-span-3">
+                <legend className="font-mono text-[10px] uppercase tracking-widest text-smoke">Traction aids fitted</legend>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  {TRACTION_AIDS.map((a) => (
+                    <label
+                      key={a}
+                      className="flex cursor-pointer items-center gap-2 border border-line bg-ink px-3 py-2 text-sm text-dust has-[:checked]:border-signal has-[:checked]:text-paper"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={v.aids.includes(a)}
+                        onChange={(e) => set('aids')(e.target.checked ? [...v.aids, a] : v.aids.filter((x) => x !== a))}
+                        className="size-4 accent-signal"
+                      />
+                      {a}
+                      {t.tractionAids.includes(a) && <span className="font-mono text-[10px] text-smoke">required</span>}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+          </SpecGroup>
+        )}
+        <div className="flex justify-end">
           <button
             onClick={() => setV(defaultsFor(rs))}
-            className="flex w-full items-center justify-center gap-2 border border-line px-3 py-2.5 text-sm text-dust hover:border-dust hover:text-paper"
+            className="flex items-center justify-center gap-2 border border-line px-4 py-2.5 text-sm text-dust hover:border-dust hover:text-paper"
           >
             <RotateCcw className="size-4" /> Reset example car
           </button>
