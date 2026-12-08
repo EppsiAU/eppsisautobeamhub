@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { Menu, X, MessageSquare, UserRound } from 'lucide-react'
+import { Menu, X, MessageSquare, ShieldCheck, UserRound } from 'lucide-react'
 import clsx from 'clsx'
 import { Logo } from './Logo'
 import { DISCORD_URL } from '@/lib/fixtures'
@@ -45,6 +45,17 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto hidden items-center gap-3 md:flex">
+          {user?.isAdmin && (
+            <Link
+              href="/admin"
+              className={clsx(
+                'flex items-center gap-2 border px-3.5 py-2 text-sm transition-colors',
+                active('/admin') ? 'border-signal bg-signal text-ink' : 'border-signal/50 text-signal hover:bg-signal hover:text-ink',
+              )}
+            >
+              <ShieldCheck className="size-4" /> Admin
+            </Link>
+          )}
           <a
             href={DISCORD_URL}
             target="_blank"
@@ -93,6 +104,11 @@ export function SiteHeader() {
               {n.label}
             </Link>
           ))}
+          {user?.isAdmin && (
+            <Link href="/admin" onClick={() => setOpen(false)} className="mt-5 flex items-center gap-2 text-signal">
+              <ShieldCheck className="size-4" /> Admin · manage events
+            </Link>
+          )}
           <Link
             href={accountHref}
             onClick={() => setOpen(false)}
@@ -109,7 +125,7 @@ export function SiteHeader() {
   )
 }
 
-type HeaderUser = { username: string; displayName: string } | null
+type HeaderUser = { username: string; displayName: string; isAdmin: boolean } | null
 
 /** undefined while loading, null when signed out. Re-checked on navigation so sign-in/out show up immediately. */
 function useSessionUser(path: string) {

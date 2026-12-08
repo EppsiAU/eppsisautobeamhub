@@ -33,7 +33,7 @@ export function RegisterButton({ status, opens }: { status: EventStatus; opens: 
       {asked && (
         <div role="status" className="rise mt-3 border border-amber/40 bg-amber/5 p-4 text-sm text-dust">
           Online entry is on the way. Until then, post your entry in{' '}
-          <span className="font-mono text-paper">#registrations</span> on the Auto-Beam Discord.
+          <span className="font-mono text-paper">#registrations</span> on the Eppsi&apos;s Autobeam Hub Discord.
           <a
             href={DISCORD_URL}
             target="_blank"

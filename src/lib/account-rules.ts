@@ -6,11 +6,19 @@ export const DISPLAY_MAX = 40
 export const PASSWORD_MIN = 8
 export const PASSWORD_MAX = 128
 
+/** The site owner's admin account. Reserved: nobody can sign up with it; its password comes from EPPSI_ADMIN_PASSWORD. */
+export const OWNER_USERNAME = 'eppsiadmin'
+export const OWNER_DISPLAY_NAME = 'Eppsi'
+
+export type Role = 'admin' | 'user'
+export const ROLES: Role[] = ['user', 'admin']
+
 export function checkUsername(raw: string) {
   const u = raw.trim().toLowerCase()
   if (u.length < USERNAME_MIN || u.length > USERNAME_MAX)
     return { error: `Username must be ${USERNAME_MIN}–${USERNAME_MAX} characters.` }
   if (!/^[a-z0-9_-]+$/.test(u)) return { error: 'Username can only use letters, numbers, - and _.' }
+  if (u === OWNER_USERNAME) return { error: 'That username is reserved — try another.' }
   return { value: u }
 }
 

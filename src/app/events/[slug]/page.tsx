@@ -3,39 +3,30 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ArrowRight, Calendar, Download, FileText, Flag, MapPin, Users } from 'lucide-react'
 import clsx from 'clsx'
-import {
-  carFor,
-  driverStandings,
-  events,
-  getDriver,
-  getEvent,
-  getRuleset,
-  getTeam,
-} from '@/lib/fixtures'
+import { carFor, driverStandings, getDriver, getRuleset, getTeam, rulesets } from '@/lib/fixtures'
+import { getEventBySlug } from '@/lib/events'
 import { daysUntil, fmtDate, fmtGap, fmtRange, fmtWeekday } from '@/lib/format'
 import { cdn } from '@/lib/img'
 import { Eyebrow, PosCell, StatusBadge, TeamSwatch } from '@/components/ui'
 import { RegisterButton } from '@/components/RegisterButton'
 
-export function generateStaticParams() {
-  return events.map((e) => ({ slug: e.slug }))
-}
+export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
-  const e = getEvent(slug)
+  const e = await getEventBySlug(slug)
   return e ? { title: e.name, description: e.blurb } : {}
 }
 
 export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const event = getEvent(slug)
+  const event = await getEventBySlug(slug)
   if (!event) notFound()
-  const rs = getRuleset(event.rulesetId)!
+  const rs = getRuleset(event.rulesetId) ?? rulesets[0]
   const latest = [...event.rounds].reverse().find((r) => r.results)
   const standings = driverStandings(event)
   const reg = event.registration
-  const pct = Math.round((reg.entries / reg.maxEntries) * 100)
+  const pct = Math.min(100, Math.round((reg.entries / Math.max(1, reg.maxEntries)) * 100))
 
   return (
     <>
@@ -60,11 +51,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             <span className="flex items-center gap-2">
               <Calendar className="size-4 text-signal" /> {fmtRange(event.start, event.end)}
             </span>
+            {event.venueSummary && (
+              <span className="flex items-center gap-2">
+                <MapPin className="size-4 text-signal" /> {event.venueSummary}
+              </span>
+            )}
             <span className="flex items-center gap-2">
-              <MapPin className="size-4 text-signal" /> {event.venueSummary}
-            </span>
-            <span className="flex items-center gap-2">
-              <Users className="size-4 text-signal" /> {reg.entries} entries
+              <Users className="size-4 text-signal" /> {reg.maxEntries} places
             </span>
           </div>
         </div>
@@ -76,15 +69,18 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <section>
             <Eyebrow>Overview</Eyebrow>
             <div className="mt-5 space-y-4 text-lg leading-relaxed text-dust">
+              {event.description.length === 0 && <p className="text-paper">{event.blurb || 'Full event details are coming soon.'}</p>}
               {event.description.map((p, i) => (
                 <p key={i} className={i === 0 ? 'text-paper' : ''}>
                   {p}
                 </p>
               ))}
             </div>
-            <p className="mt-6 font-mono text-xs uppercase tracking-widest text-smoke">
-              Organisers · <span className="text-dust">{event.organisers.join(' · ')}</span>
-            </p>
+            {event.organisers.length > 0 && (
+              <p className="mt-6 font-mono text-xs uppercase tracking-widest text-smoke">
+                Organisers · <span className="text-dust">{event.organisers.join(' · ')}</span>
+              </p>
+            )}
           </section>
 
           {/* Schedule */}
@@ -117,8 +113,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                     <div>
                       <p className="font-display text-2xl font-extrabold uppercase leading-none">{r.name}</p>
                       <p className="mt-1 text-sm text-dust">
-                        {r.venue}
-                        {r.laps ? ` · ${r.laps} laps` : ''}
+                        {[r.venue, r.laps && `${r.laps} laps`].filter(Boolean).join(' · ')}
                       </p>
                     </div>
                     <div className="text-sm sm:text-right">
@@ -129,7 +124,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                         </p>
                       ) : r.status === 'next' ? (
                         <p className="mt-1 font-mono text-[11px] uppercase tracking-widest text-signal">
-                          Next · in {daysUntil(r.date)} days
+                          {daysUntil(r.date) > 1
+                            ? `Next · in ${daysUntil(r.date)} days`
+                            : daysUntil(r.date) === 1
+                              ? 'Next · tomorrow'
+                              : 'Next · today'}
                         </p>
                       ) : null}
                     </div>
@@ -274,7 +273,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               </ul>
             ) : (
               <div className="mt-6 border border-dashed border-line p-10 text-center">
-                <p className="text-dust">Registration opens {fmtDate(reg.opens)}. Approved entries appear here.</p>
+                <p className="text-dust">
+                  {event.status === 'upcoming' ? `Registration opens ${fmtDate(reg.opens)}. ` : ''}Approved entries appear here.
+                </p>
               </div>
             )}
           </section>
@@ -310,6 +311,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             </div>
           </div>
 
+          {event.documents.length > 0 && (
           <div className="border border-line">
             <p className="border-b border-line px-6 py-4 font-mono text-[11px] uppercase tracking-[0.2em] text-smoke">
               Documents · {event.documents.length}
@@ -331,6 +333,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               ))}
             </ul>
           </div>
+          )}
 
           {standings.some((s) => s.starts) && event.rounds.length > 1 && (
             <Link href={`/results?event=${event.slug}`} className="group block border border-line p-6 hover:border-dust/50">

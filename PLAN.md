@@ -1,6 +1,6 @@
-# Auto-Beam roadmap
+# Eppsi's Autobeam Hub roadmap
 
-Auto-Beam is one website where competitors find everything about Automation × BeamNG.drive events, manage their participation and follow results, and where organisers run whole competitions without spreadsheets.
+Eppsi's Autobeam Hub is one website where competitors find everything about Automation × BeamNG.drive events, manage their participation and follow results, and where organisers run whole competitions without spreadsheets.
 
 The work is staged so each milestone ships something usable on its own. Milestone 1 is the public product surface running on stubbed data; later milestones replace the stubs with real persistence and add accounts and organiser tooling.
 
@@ -12,7 +12,8 @@ The work is staged so each milestone ships something usable on its own. Mileston
 - Calculators: max horsepower, max tyre width, power-to-weight and full vehicle eligibility check, driven by rulesets.
 - All data comes from `src/lib/fixtures.ts`.
 
-## 2. Data model on Netlify Database
+## 2. Data model on Netlify Database — partly done
+- Done: `users.role`, `events`, `rounds` tables; public event pages read from the database. All sample fixture data (events, drivers, teams, results, announcements) was removed at the owner's request, so there is nothing to seed.
 - Drizzle schema in `db/schema.ts`: `rulesets` + `ruleset_versions`, `events`, `rounds`, `round_results`, `drivers`, `teams`, `team_members`, `announcements`, `documents`, `event_entries`.
 - Seed script that loads the current fixtures.
 - Swap `src/lib/fixtures.ts` exports for server-side queries (React Server Components / route handlers). Keep standings and ranking calculations in `src/lib` so they run on query results.
@@ -42,14 +43,15 @@ The work is staged so each milestone ships something usable on its own. Mileston
 - Invite members by link or username; roles (captain, driver); leave/remove members.
 
 ## 8. Organiser dashboard
-- Create and manage events, rounds and points systems.
+- Done: admins create, edit and delete events and their round schedules at `/admin` (double-points toggle for scoring).
 - Manage registrations; approve or reject vehicle submissions with notes.
 - Publish announcements; upload documents.
 - Enter results manually per round and publish them (draft → published).
 - Manage rulesets and publish new versions.
 
 ## 9. Administration & security
-- Role-based permissions (admin, organiser, steward, driver) via a roles column on `users`, plus per-event organiser assignment.
+- Done: `admin` vs `user` role on `users`, admin account management at `/admin/users` (create accounts, promote/demote, reset passwords).
+- Still to do: finer roles (organiser, steward) and per-event organiser assignment.
 - Activity log of every organiser action.
 - Private Blob storage for vehicles and restricted documents, served through authorised server routes.
 

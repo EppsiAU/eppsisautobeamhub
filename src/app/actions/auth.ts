@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { eq } from 'drizzle-orm'
 import { db } from '../../../db'
 import { users } from '../../../db/schema'
-import { endSession, safeNext, startSession } from '@/lib/auth'
+import { endSession, safeNext, startSession, syncOwnerAccount } from '@/lib/auth'
 import { burnPasswordCheck, hashPassword, verifyPassword } from '@/lib/password'
 import { checkDisplayName, checkPassword, checkUsername } from '@/lib/account-rules'
 
@@ -55,6 +55,7 @@ export async function signIn(_prev: AuthState, form: FormData): Promise<AuthStat
 
   const username = rawUsername.trim().toLowerCase()
   if (!username || !password || password.length > 1024) return fail
+  await syncOwnerAccount(username, password)
 
   const [user] = await db
     .select({ id: users.id, passwordHash: users.passwordHash })

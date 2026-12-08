@@ -1,14 +1,17 @@
 # AGENTS.md
 
-Auto-Beam is a Next.js 16 App Router site on Netlify for running Automation × BeamNG.drive competitions. **Continue from [PLAN.md](./PLAN.md)** — milestone 1 (public surface on stub data) is done; start at milestone 2.
+Eppsi's Autobeam Hub is a Next.js 16 App Router site on Netlify for running Automation × BeamNG.drive competitions. **Continue from [PLAN.md](./PLAN.md)** — the public surface, accounts, and admin event management are done; events live in the database, everything else (results, drivers, teams, announcements) is still empty placeholders.
 
 ## Layout
 
-- `src/app/` — routes: `/` (home), `/events`, `/events/[slug]`, `/results`, `/tools`, `not-found`.
+- `src/app/` — routes: `/` (home), `/events`, `/events/[slug]`, `/results`, `/tools`, `not-found`, and admin-only `/admin` (events list), `/admin/events/new`, `/admin/events/[id]`, `/admin/users`.
 - `src/components/` — `SiteHeader`/`SiteFooter`, shared primitives in `ui.tsx` (StatusBadge, EventCard, PosCell, SectionHeading…), and the interactive client components `EventDirectory`, `ResultsBoard`, `Toolbox`, `RegisterButton`.
-- `src/lib/fixtures.ts` — **all** stub data plus derived helpers (`driverStandings`, `teamStandings`, `careerRankings`, `carFor`). Shapes are designed to map onto DB tables.
+- `src/lib/fixtures.ts` — shared types, the rulesets (reference data), empty `teams`/`drivers`/`announcements` placeholders, and derived helpers (`driverStandings`, `teamStandings`, `careerRankings(events)`, `carFor`). All sample events and people were removed.
+- `src/lib/events.ts` — server-side event queries (`listEvents`, `getEventBySlug`, `getEventForEdit`) mapping `events` + `rounds` rows onto the `CompEvent` shape. Pages using them are `force-dynamic`.
+- `src/lib/event-rules.ts` — shared event-form validation (`parseEventForm`), `slugify`, header image choices.
+- Admin: server actions in `src/app/actions/admin.ts` (`saveEvent`, `deleteEvent`, `createAccount`, `setRole`, `resetPassword`), components in `src/components/admin/`.
 - `src/lib/regs.ts` — pure regulation maths (power cap, tyre width, power-to-weight, eligibility). Keep it pure so server and client can share it.
-- `src/lib/format.ts` — date/time formatting (fixed `en-GB`, UTC to avoid hydration mismatches) and `TODAY`, the pinned "current date" for stub data. Replace `TODAY` with the real date once data is live.
+- `src/lib/format.ts` — date/time formatting (fixed `en-GB`, UTC to avoid hydration mismatches), `today()` and `daysUntil()` (server-rendered code only).
 - `src/lib/img.ts` — `cdn()` builds Netlify Image CDN URLs; always use it for `/public/img/*` instead of linking originals.
 - `db/schema.ts` + `db/index.ts` — Drizzle on Netlify Database (`drizzle-orm@beta`). Change the schema, then `npx drizzle-kit generate --name <verb_thing>`; migrations live in `netlify/database/migrations/` and are applied by the platform on deploy.
 - Accounts: `src/lib/auth.ts` (sessions, `getCurrentUser()`, `safeNext()`), `src/lib/password.ts` (scrypt), `src/lib/account-rules.ts` (shared validation), server actions in `src/app/actions/auth.ts`, pages `/sign-in`, `/sign-up`, `/account`, and `GET /api/auth/me` for the header.
@@ -25,4 +28,25 @@ Auto-Beam is a Next.js 16 App Router site on Netlify for running Automation × B
 - Next.js was chosen per the product brief; backend work should use Next route handlers / server components calling Netlify Database and Blobs — not a separate Netlify Server.
 - Accounts are deliberately **username + password only** (no email, no Discord, no Netlify Identity). Usernames are stored lowercased (case-insensitive unique), display names as typed, passwords as scrypt hashes. Sessions are a random token in an httpOnly `ab_session` cookie; only its SHA-256 is stored in `sessions`. Use `getCurrentUser()` to gate server code.
 - The header learns the signed-in user from `/api/auth/me` on each navigation instead of reading cookies in the root layout, so public pages stay static.
-- Event registration and document downloads are still inert until milestones 5–6.
+- Event registration and document downloads are still inert until milestones 5–6. Entry counts show 0 until registration exists.
+- Roles: `users.role` is `'admin'` or `'user'`. Gate server code with `requireAdmin()` (redirects signed-out visitors to sign-in, 404s for non-admins) — the admin layout, every admin page and every admin action call it. Admins can create accounts (admin or competitor), promote/demote others and reset passwords, but never change their own role or the owner account.
+- The owner account `EppsiAdmin` (display name "Eppsi") is reserved at sign-up and bootstrapped from the `EPPSI_ADMIN_PASSWORD` env var: signing in with that password creates it as an admin if missing, and restores its admin role/password if they drifted (see `syncOwnerAccount` in `src/lib/auth.ts`). Never log or inline that value.
+- Rounds are replaced wholesale on every event save (delete + insert in a transaction). Round status is `scheduled`/`completed`; the "next" round of an `In progress` event is derived. Results per round aren't stored yet (milestone 8).
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

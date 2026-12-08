@@ -1,14 +1,17 @@
 import { cache } from 'react'
 import { cookies } from 'next/headers'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { notFound, redirect } from 'next/navigation'
 import { and, eq, gt, lt } from 'drizzle-orm'
 import { db } from '../../db'
 import { sessions, users } from '../../db/schema'
+import { hashPassword, verifyPassword } from './password'
+import { OWNER_DISPLAY_NAME, OWNER_USERNAME, type Role } from './account-rules'
 
 export const SESSION_COOKIE = 'ab_session'
 const SESSION_DAYS = 30
 
-export type SessionUser = { id: number; username: string; displayName: string; createdAt: Date }
+export type SessionUser = { id: number; username: string; displayName: string; role: Role; createdAt: Date }
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
@@ -41,12 +44,18 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value
   if (!token) return null
   const [row] = await db
-    .select({ id: users.id, username: users.username, displayName: users.displayName, createdAt: users.createdAt })
+    .select({
+      id: users.id,
+      username: users.username,
+      displayName: users.displayName,
+      role: users.role,
+      createdAt: users.createdAt,
+    })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
     .where(and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, new Date())))
     .limit(1)
-  return row ?? null
+  return row ? { ...row, role: row.role === 'admin' ? 'admin' : 'user' } : null
 })
 
 /** Only allow same-site relative redirects after auth, never `//evil.com` or absolute URLs. */
@@ -54,4 +63,57 @@ export function safeNext(next: unknown, fallback = '/account') {
   return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\')
     ? next
     : fallback
+}
+
+export const isAdmin = (u: SessionUser | null): u is SessionUser => u?.role === 'admin'
+
+/** Gate admin pages and actions. Signed-out visitors go to sign-in; non-admins get a 404. */
+export async function requireAdmin(next = '/admin'): Promise<SessionUser> {
+  const user = await getCurrentUser()
+  if (!user) redirect(`/sign-in?next=${encodeURIComponent(next)}`)
+  if (!isAdmin(user)) notFound()
+  return user
+}
+
+const sameSecret = (a: string, b: string) => {
+  const x = createHash('sha256').update(a).digest()
+  const y = createHash('sha256').update(b).digest()
+  return timingSafeEqual(x, y)
+}
+
+/**
+ * The owner account (`EppsiAdmin`) is bootstrapped from the EPPSI_ADMIN_PASSWORD environment
+ * variable: signing in with that password creates the account as an admin if it doesn't exist,
+ * and restores its admin role and password if they've drifted. Called before the normal check.
+ */
+export async function syncOwnerAccount(username: string, password: string) {
+  const secret = process.env.EPPSI_ADMIN_PASSWORD
+  if (username !== OWNER_USERNAME || !secret || !sameSecret(password, secret)) return
+
+  const [owner] = await db
+    .select({ id: users.id, role: users.role, passwordHash: users.passwordHash })
+    .from(users)
+    .where(eq(users.username, OWNER_USERNAME))
+    .limit(1)
+
+  if (!owner) {
+    await db
+      .insert(users)
+      .values({
+        username: OWNER_USERNAME,
+        displayName: OWNER_DISPLAY_NAME,
+        passwordHash: await hashPassword(password),
+        role: 'admin',
+      })
+      .onConflictDoNothing({ target: users.username })
+    return
+  }
+  if (owner.role !== 'admin' || !(await verifyPassword(password, owner.passwordHash))) {
+    await db
+      .update(users)
+      .set({ role: 'admin', passwordHash: await hashPassword(password) })
+      .where(eq(users.id, owner.id))
+    // Anyone holding a session from before the password changed is signed out.
+    await db.delete(sessions).where(eq(sessions.userId, owner.id))
+  }
 }

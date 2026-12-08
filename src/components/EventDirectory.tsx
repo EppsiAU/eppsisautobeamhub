@@ -4,15 +4,14 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowUpRight, Search, SearchX } from 'lucide-react'
-import { events, getRuleset, type Discipline, type EventStatus } from '@/lib/fixtures'
+import { DISCIPLINES, getRuleset, type CompEvent, type Discipline, type EventStatus } from '@/lib/fixtures'
 import { fmtDay, fmtMonth, fmtRange, STATUS_LABEL } from '@/lib/format'
 import { StatusBadge } from './ui'
 
 const STATUSES: (EventStatus | 'all')[] = ['all', 'registration', 'live', 'upcoming', 'completed']
-const DISCIPLINES: Discipline[] = ['Circuit', 'Hillclimb', 'Sprint', 'Endurance']
 const ORDER: Record<EventStatus, number> = { live: 0, registration: 1, upcoming: 2, completed: 3 }
 
-export function EventDirectory({ initialStatus }: { initialStatus?: string }) {
+export function EventDirectory({ events, initialStatus }: { events: CompEvent[]; initialStatus?: string }) {
   const [status, setStatus] = useState<EventStatus | 'all'>(
     STATUSES.includes(initialStatus as EventStatus) ? (initialStatus as EventStatus) : 'all',
   )
@@ -30,7 +29,7 @@ export function EventDirectory({ initialStatus }: { initialStatus?: string }) {
           [e.name, e.series, e.className, e.venueSummary, e.discipline].some((s) => s.toLowerCase().includes(needle)),
       )
       .sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.start.localeCompare(b.start))
-  }, [status, disc, q])
+  }, [events, status, disc, q])
 
   const reset = () => {
     setStatus('all')
@@ -89,17 +88,25 @@ export function EventDirectory({ initialStatus }: { initialStatus?: string }) {
       {list.length === 0 ? (
         <div className="mt-10 flex flex-col items-center border border-dashed border-line px-6 py-20 text-center">
           <SearchX className="size-8 text-smoke" />
-          <p className="mt-4 font-display text-3xl font-extrabold uppercase">No events match</p>
-          <p className="mt-2 max-w-sm text-sm text-dust">Try another discipline or clear your search to see the full calendar.</p>
-          <button onClick={reset} className="mt-6 border border-paper/40 px-4 py-2 text-sm hover:border-paper">
-            Clear filters
-          </button>
+          <p className="mt-4 font-display text-3xl font-extrabold uppercase">
+            {events.length ? 'No events match' : 'No events yet'}
+          </p>
+          <p className="mt-2 max-w-sm text-sm text-dust">
+            {events.length
+              ? 'Try another discipline or clear your search to see the full calendar.'
+              : 'The calendar is empty for now. New events appear here as soon as they’re announced.'}
+          </p>
+          {events.length > 0 && (
+            <button onClick={reset} className="mt-6 border border-paper/40 px-4 py-2 text-sm hover:border-paper">
+              Clear filters
+            </button>
+          )}
         </div>
       ) : (
         <ul className="mt-8 border-t border-line">
           {list.map((e, i) => {
             const rs = getRuleset(e.rulesetId)
-            const pct = Math.round((e.registration.entries / e.registration.maxEntries) * 100)
+            const pct = Math.min(100, Math.round((e.registration.entries / Math.max(1, e.registration.maxEntries)) * 100))
             return (
               <li key={e.slug} className="rise" style={{ animationDelay: `${i * 50}ms` }}>
                 <Link

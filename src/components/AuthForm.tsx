@@ -112,7 +112,7 @@ export function AuthForm({ mode, next }: { mode: 'sign-in' | 'sign-up'; next?: s
       </button>
 
       <p className="border-t border-line-soft pt-5 text-sm text-dust">
-        {isUp ? 'Already racing with us?' : 'New to Auto-Beam?'}{' '}
+        {isUp ? 'Already racing with us?' : "New to Eppsi's Autobeam Hub?"}{' '}
         <Link href={swapHref} className="text-paper underline decoration-signal underline-offset-4 hover:text-signal">
           {isUp ? 'Sign in' : 'Create an account'}
         </Link>

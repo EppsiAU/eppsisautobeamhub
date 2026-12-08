@@ -9,9 +9,9 @@ const instrument = Instrument_Sans({ subsets: ['latin'], variable: '--font-instr
 const jetbrains = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500', '700'], variable: '--font-jetbrains' })
 
 export const metadata: Metadata = {
-  title: { default: 'Auto-Beam — Automation × BeamNG.drive competitions', template: '%s · Auto-Beam' },
+  title: { default: "Eppsi's Autobeam Hub — Automation × BeamNG.drive competitions", template: "%s · Eppsi's Autobeam Hub" },
   description:
-    'Events, regulations, results and tools for Auto-Beam — the community competition series for cars built in Automation and raced in ABeamNG.drive.',
+    "Events, regulations, results and tools for Eppsi's Autobeam Hub — community competitions for cars built in Automation and raced in BeamNG.drive.",
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
