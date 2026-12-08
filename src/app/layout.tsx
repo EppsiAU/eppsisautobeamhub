@@ -11,7 +11,7 @@ const jetbrains = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500', '7
 export const metadata: Metadata = {
   title: { default: 'Auto-Beam — Automation × BeamNG.drive competitions', template: '%s · Auto-Beam' },
   description:
-    'Events, regulations, results and tools for Auto-Beam — the community competition series for cars built in Automation and raced in BeamNG.drive.',
+    'Events, regulations, results and tools for Auto-Beam — the community competition series for cars built in Automation and raced in ABeamNG.drive.',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
