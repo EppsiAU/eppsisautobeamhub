@@ -1,0 +1,28 @@
+// Shared by the server actions and the forms (for input hints), so keep it free of server imports.
+export const USERNAME_MIN = 3
+export const USERNAME_MAX = 24
+export const USERNAME_PATTERN = '[A-Za-z0-9_\\-]+'
+export const DISPLAY_MAX = 40
+export const PASSWORD_MIN = 8
+export const PASSWORD_MAX = 128
+
+export function checkUsername(raw: string) {
+  const u = raw.trim().toLowerCase()
+  if (u.length < USERNAME_MIN || u.length > USERNAME_MAX)
+    return { error: `Username must be ${USERNAME_MIN}–${USERNAME_MAX} characters.` }
+  if (!/^[a-z0-9_-]+$/.test(u)) return { error: 'Username can only use letters, numbers, - and _.' }
+  return { value: u }
+}
+
+export function checkDisplayName(raw: string) {
+  const d = raw.trim().replace(/\s+/g, ' ')
+  if (!d) return { error: 'Enter a display name.' }
+  if (d.length > DISPLAY_MAX) return { error: `Display name must be ${DISPLAY_MAX} characters or fewer.` }
+  return { value: d }
+}
+
+export function checkPassword(pw: string) {
+  if (pw.length < PASSWORD_MIN) return { error: `Password must be at least ${PASSWORD_MIN} characters.` }
+  if (pw.length > PASSWORD_MAX) return { error: `Password must be ${PASSWORD_MAX} characters or fewer.` }
+  return { value: pw }
+}

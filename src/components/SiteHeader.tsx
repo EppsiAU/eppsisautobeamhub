@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Menu, X, MessageSquare, UserRound } from 'lucide-react'
 import clsx from 'clsx'
 import { Logo } from './Logo'
@@ -18,6 +18,8 @@ export function SiteHeader() {
   const path = usePathname()
   const [open, setOpen] = useState(false)
   const active = (href: string) => path === href || path.startsWith(href + '/')
+  const user = useSessionUser(path)
+  const accountHref = user ? '/account' : '/sign-in'
 
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-ink/85 backdrop-blur-md">
@@ -51,13 +53,19 @@ export function SiteHeader() {
           >
             <MessageSquare className="size-4" /> Discord
           </a>
-          <span
-            title="Driver accounts open in the next release"
-            className="flex cursor-default items-center gap-2 border border-line px-3.5 py-2 text-sm text-dust"
+          <Link
+            href={accountHref}
+            className={clsx(
+              'flex max-w-56 items-center gap-2 border px-3.5 py-2 text-sm transition-colors',
+              user === undefined && 'invisible',
+              active('/account') || active('/sign-in') || active('/sign-up')
+                ? 'border-signal text-paper'
+                : 'border-line text-dust hover:border-dust/50 hover:text-paper',
+            )}
           >
-            <UserRound className="size-4" /> Sign in
-            <span className="font-mono text-[10px] uppercase tracking-widest text-amber">Soon</span>
-          </span>
+            <UserRound className="size-4 shrink-0" />
+            <span className="truncate">{user ? user.displayName : 'Sign in'}</span>
+          </Link>
         </div>
 
         <button
@@ -85,11 +93,36 @@ export function SiteHeader() {
               {n.label}
             </Link>
           ))}
-          <a href={DISCORD_URL} target="_blank" rel="noreferrer" className="mt-5 flex items-center gap-2 text-dust">
+          <Link
+            href={accountHref}
+            onClick={() => setOpen(false)}
+            className="mt-5 flex items-center gap-2 text-paper"
+          >
+            <UserRound className="size-4" /> {user ? `${user.displayName} · Account` : 'Sign in / Create account'}
+          </Link>
+          <a href={DISCORD_URL} target="_blank" rel="noreferrer" className="mt-4 flex items-center gap-2 text-dust">
             <MessageSquare className="size-4" /> Join the Discord
           </a>
         </nav>
       )}
     </header>
   )
+}
+
+type HeaderUser = { username: string; displayName: string } | null
+
+/** undefined while loading, null when signed out. Re-checked on navigation so sign-in/out show up immediately. */
+function useSessionUser(path: string) {
+  const [user, setUser] = useState<HeaderUser | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { user: null }))
+      .then((d: { user: HeaderUser }) => live && setUser(d.user))
+      .catch(() => live && setUser(null))
+    return () => {
+      live = false
+    }
+  }, [path])
+  return user
 }
