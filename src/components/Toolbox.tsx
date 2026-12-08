@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { Check, Gauge, RotateCcw, Ruler, Scale, ShieldCheck, X } from 'lucide-react'
-import { getRuleset, rulesets, type Ruleset } from '@/lib/fixtures'
+import { ALL_ASPIRATIONS, ALL_DRIVETRAINS, ALL_FUELS, type Ruleset } from '@/lib/fixtures'
 import { eligibility, HP_TO_KW, maxHorsepower, maxTyreWidth, powerToWeight, type VehicleSpec } from '@/lib/regs'
 
 const defaultsFor = (rs: Ruleset): VehicleSpec => {
@@ -23,13 +23,9 @@ const defaultsFor = (rs: Ruleset): VehicleSpec => {
   }
 }
 
-const ALL_DRIVETRAINS = ['FWD', 'RWD', 'AWD']
-const ALL_ASPIRATIONS = ['Naturally aspirated', 'Turbocharged']
-const ALL_FUELS = ['Regular unleaded', 'Super unleaded', 'Premium unleaded', 'Race fuel']
-
-export function Toolbox({ initialRuleset }: { initialRuleset: string }) {
+export function Toolbox({ rulesets, initialRuleset }: { rulesets: Ruleset[]; initialRuleset: string }) {
   const [rsId, setRsId] = useState(initialRuleset)
-  const rs = getRuleset(rsId)!
+  const rs = rulesets.find((r) => r.id === rsId) ?? rulesets[0]
 
   return (
     <div className="mt-12 grid gap-10 lg:grid-cols-[300px_1fr]">

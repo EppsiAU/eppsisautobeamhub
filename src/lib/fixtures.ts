@@ -1,9 +1,9 @@
 /**
- * Shared types, reference data (rulesets) and derived standings helpers.
+ * Shared types and derived standings helpers.
  *
- * Events live in Netlify Database and are loaded through `src/lib/events.ts`;
- * the helpers here run on those query results. Teams, drivers and announcements
- * are still empty placeholders until their milestones (see PLAN.md).
+ * Events, rounds, results and rulesets live in Netlify Database and are loaded through
+ * `src/lib/events.ts` and `src/lib/rulesets.ts`; the helpers here run on those query results.
+ * Announcements are still an empty placeholder until their milestone (see PLAN.md).
  */
 
 export type EventStatus = 'registration' | 'upcoming' | 'live' | 'completed'
@@ -33,6 +33,19 @@ export interface Ruleset {
   history: { version: string; date: string; note: string }[]
 }
 
+export type ResultStatus = 'finished' | 'dnf' | 'dsq'
+
+export interface RaceResult {
+  /** `u<userId>` for drivers with an account, `n:<name>` otherwise — stable across events. */
+  driverId: string
+  status: ResultStatus
+  /** Winner: total race time; everyone else: gap to the winner. Milliseconds. */
+  timeMs: number | null
+  lapsDown: number
+  team: string
+  car: string
+}
+
 export interface Round {
   round: number
   name: string
@@ -40,9 +53,9 @@ export interface Round {
   date: string
   status: 'completed' | 'next' | 'scheduled'
   laps?: number
-  /** [driverId, gap in seconds | 'DNF'] — first entry is the winner, gap is total race time */
-  results?: [string, number | 'DNF'][]
-  fastestLap?: { driverId: string; time: string }
+  /** Published classification in finishing order; first entry is the winner. */
+  results?: RaceResult[]
+  fastestLap?: { driverId: string; timeMs: number }
 }
 
 export interface EventDoc {
@@ -65,6 +78,8 @@ export interface CompEvent {
   end: string
   registration: { opens: string; closes: string; submissionDeadline: string; maxEntries: number; entries: number }
   rulesetId: string
+  /** Name and current version of the event's ruleset (null if it's missing). */
+  ruleset: { name: string; version: string } | null
   venueSummary: string
   image: string
   blurb: string
@@ -74,28 +89,21 @@ export interface CompEvent {
   documents: EventDoc[]
   entrants: string[]
   pointsSystem: number[]
+  /** Everyone who appears in this event's published results, keyed by driverId. */
+  drivers: Record<string, Driver>
 }
 
 export interface Driver {
   id: string
   name: string
-  handle: string
-  /** Nationality flag code (see src/lib/countries.ts), taken from the linked account. */
+  /** Account username, if the driver has an account. */
+  handle: string | null
+  /** Nationality flag code (see src/lib/countries.ts). */
   country: string | null
-  teamId: string | null
-  number: number
-  joined: string
-}
-
-export interface Team {
-  id: string
-  name: string
-  short: string
-  marque: string
-  color: string
-  founded: string
-  base: string
-  description: string
+  /** Team the driver raced for most recently in this event ('' for privateers). */
+  team: string
+  /** Car the driver raced most recently in this event. */
+  car: string
 }
 
 export interface Announcement {
@@ -112,128 +120,41 @@ export const DISCORD_URL = 'https://discord.com'
 
 export const POINTS_STD = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
 
-export const rulesets: Ruleset[] = [
-  {
-    id: 'ab-gt-26',
-    name: 'Autobeam GT',
-    version: 'rev C',
-    summary: 'Front- or mid-engined grand tourers with a strict power-to-weight cap and progressive tyre allowance.',
-    maxHpPerTonne: 312,
-    minWeightKg: 1180,
-    maxDisplacementCc: 5200,
-    tyre: { frontBaseMm: 245, rearBaseMm: 275, refWeightKg: 1200, perHundredKgMm: 10, maxMm: 315 },
-    modelYear: { min: 2012, max: 2026 },
-    drivetrains: ['RWD', 'AWD'],
-    aspirations: ['Naturally aspirated', 'Turbocharged'],
-    fuels: ['Super unleaded', 'Premium unleaded'],
-    maxQualityPoints: 3,
-    maxPrice: 185000,
-    gameVersion: 'Automation 4.3 · BeamNG 0.36',
-    history: [
-      { version: 'rev C', date: '2026-11-02', note: 'Power cap lowered from 320 to 312 hp/t after Round 1 balance review.' },
-      { version: 'rev B', date: '2026-09-14', note: 'Rear tyre base widened to 275 mm; AWD permitted with 40 kg ballast.' },
-      { version: 'rev A', date: '2026-08-01', note: 'Initial publication.' },
-    ],
-  },
-  {
-    id: 'ab-hill-open',
-    name: 'Hillclimb Open',
-    version: 'rev A',
-    summary: 'Short-wheelbase road cars for timed mountain runs. Light, nimble and road-legal trims only.',
-    maxHpPerTonne: 245,
-    minWeightKg: 850,
-    maxDisplacementCc: 2500,
-    tyre: { frontBaseMm: 205, rearBaseMm: 215, refWeightKg: 950, perHundredKgMm: 10, maxMm: 245 },
-    modelYear: { min: 1985, max: 2005 },
-    drivetrains: ['FWD', 'RWD', 'AWD'],
-    aspirations: ['Naturally aspirated', 'Turbocharged'],
-    fuels: ['Regular unleaded', 'Super unleaded'],
-    maxQualityPoints: 2,
-    maxPrice: 42000,
-    gameVersion: 'Automation 4.3 · BeamNG 0.36',
-    history: [{ version: 'rev A', date: '2026-11-20', note: 'Initial publication.' }],
-  },
-  {
-    id: 'ab-hatch-16',
-    name: 'Hatch 1.6',
-    version: 'rev B',
-    summary: 'Front-wheel-drive hatchbacks under 1.6 litres. Spec-tyre racing on a budget.',
-    maxHpPerTonne: 175,
-    minWeightKg: 980,
-    maxDisplacementCc: 1600,
-    tyre: { frontBaseMm: 195, rearBaseMm: 195, refWeightKg: 1000, perHundredKgMm: 5, maxMm: 215 },
-    modelYear: { min: 1995, max: 2015 },
-    drivetrains: ['FWD'],
-    aspirations: ['Naturally aspirated'],
-    fuels: ['Regular unleaded'],
-    maxQualityPoints: 0,
-    maxPrice: 24500,
-    gameVersion: 'Automation 4.3 · BeamNG 0.36',
-    history: [
-      { version: 'rev B', date: '2026-12-01', note: 'Model year window extended to 2015.' },
-      { version: 'rev A', date: '2025-12-10', note: 'Initial publication.' },
-    ],
-  },
-  {
-    id: 'ab-endurance',
-    name: 'Endurance Prototype',
-    version: 'rev D',
-    summary: 'Closed-cockpit prototypes built for reliability. Fuel economy and service intervals matter as much as pace.',
-    maxHpPerTonne: 520,
-    minWeightKg: 930,
-    maxDisplacementCc: 4000,
-    tyre: { frontBaseMm: 285, rearBaseMm: 315, refWeightKg: 950, perHundredKgMm: 15, maxMm: 345 },
-    modelYear: { min: 2018, max: 2026 },
-    drivetrains: ['RWD'],
-    aspirations: ['Naturally aspirated', 'Turbocharged'],
-    fuels: ['Race fuel'],
-    maxQualityPoints: 5,
-    maxPrice: 900000,
-    gameVersion: 'Automation 4.3 · BeamNG 0.35',
-    history: [
-      { version: 'rev D', date: '2026-09-28', note: 'Minimum weight +20 kg; refuelling stops mandatory every 50 minutes.' },
-      { version: 'rev C', date: '2025-10-03', note: 'Displacement limit reduced to 4.0 L.' },
-    ],
-  },
-  {
-    id: 'ab-touring',
-    name: 'Touring Car',
-    version: 'rev B',
-    summary: 'Four-door saloons on a level playing field. Contact is expected, retirements are not.',
-    maxHpPerTonne: 230,
-    minWeightKg: 1250,
-    maxDisplacementCc: 2000,
-    tyre: { frontBaseMm: 235, rearBaseMm: 235, refWeightKg: 1250, perHundredKgMm: 5, maxMm: 255 },
-    modelYear: { min: 2000, max: 2020 },
-    drivetrains: ['FWD', 'RWD'],
-    aspirations: ['Turbocharged'],
-    fuels: ['Super unleaded'],
-    maxQualityPoints: 1,
-    maxPrice: 60000,
-    gameVersion: 'Automation 4.3 · BeamNG 0.35',
-    history: [
-      { version: 'rev B', date: '2026-07-22', note: 'Turbocharged engines mandatory.' },
-      { version: 'rev A', date: '2025-06-30', note: 'Initial publication.' },
-    ],
-  },
-]
+/** Options offered by the ruleset editor and the eligibility checker. */
+export const ALL_DRIVETRAINS = ['FWD', 'RWD', 'AWD']
+export const ALL_ASPIRATIONS = ['Naturally aspirated', 'Turbocharged', 'Supercharged']
+export const ALL_FUELS = ['Regular unleaded', 'Super unleaded', 'Premium unleaded', 'Race fuel', 'Diesel', 'E85']
 
-// Teams, drivers and announcements are empty until their milestones add real data.
-export const teams: Team[] = []
-export const drivers: Driver[] = []
+// Announcements are empty until their milestone adds real data.
 export const announcements: Announcement[] = []
 
 /* ──────────────────────────────────────────────────────────────
  * Lookups & derived data
  * ────────────────────────────────────────────────────────────── */
 
-export const getDriver = (id: string) => drivers.find((d) => d.id === id)
-export const getTeam = (id: string | null) => (id ? teams.find((t) => t.id === id) : undefined)
-export const getRuleset = (id: string) => rulesets.find((r) => r.id === id)
+const UNKNOWN: Driver = { id: '', name: 'Unknown driver', handle: null, country: null, team: '', car: '' }
 
-/** Name of the car a driver entered in an event. Placeholder until vehicle submissions (milestone 6). */
-export function carFor(_driverId: string, _event: CompEvent): string {
-  return '—'
+export const getDriver = (event: CompEvent, id: string): Driver => event.drivers[id] ?? { ...UNKNOWN, id }
+
+/** The newest details for a driver across several events (later events win). */
+export function driverAcross(events: CompEvent[], id: string): Driver {
+  let found: Driver | undefined
+  for (const e of [...events].sort((a, b) => a.start.localeCompare(b.start))) found = e.drivers[id] ?? found
+  return found ?? { ...UNKNOWN, id }
+}
+
+/** Name of the car a driver entered in an event, from their latest result. */
+export function carFor(driverId: string, event: CompEvent): string {
+  return event.drivers[driverId]?.car || '—'
+}
+
+const teamKey = (name: string) => name.trim().toLowerCase()
+
+/** A stable colour for a team name, so the same team always gets the same swatch. */
+export function teamColor(name: string) {
+  let h = 0
+  for (const ch of teamKey(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return `hsl(${h % 360} 70% 58%)`
 }
 
 export interface StandingRow {
@@ -243,23 +164,36 @@ export interface StandingRow {
   podiums: number
   starts: number
   best: number | null
+  /** Points per round; null = didn't take part, -1 = DNF, -2 = DSQ. */
   perRound: (number | null)[]
+}
+
+/** Points a result scores: finishers by position, +1 for fastest lap inside the top ten. */
+export function pointsFor(event: CompEvent, round: Round, pos: number) {
+  const r = round.results?.[pos]
+  if (!r || r.status !== 'finished') return 0
+  return (event.pointsSystem[pos] ?? 0) + (round.fastestLap?.driverId === r.driverId && pos < 10 ? 1 : 0)
 }
 
 export function driverStandings(event: CompEvent): StandingRow[] {
   const map = new Map<string, StandingRow>()
-  for (const id of event.entrants) {
-    map.set(id, { driverId: id, points: 0, wins: 0, podiums: 0, starts: 0, best: null, perRound: event.rounds.map(() => null) })
+  const rowFor = (id: string) => {
+    let row = map.get(id)
+    if (!row) {
+      row = { driverId: id, points: 0, wins: 0, podiums: 0, starts: 0, best: null, perRound: event.rounds.map(() => null) }
+      map.set(id, row)
+    }
+    return row
   }
+  for (const id of event.entrants) rowFor(id)
   event.rounds.forEach((round, ri) => {
-    round.results?.forEach(([id, gap], pos) => {
-      const row = map.get(id)
-      if (!row) return
+    round.results?.forEach((res, pos) => {
+      const row = rowFor(res.driverId)
       row.starts++
-      const finished = gap !== 'DNF'
-      const pts = finished ? (event.pointsSystem[pos] ?? 0) + (round.fastestLap?.driverId === id && pos < 10 ? 1 : 0) : 0
+      const finished = res.status === 'finished'
+      const pts = pointsFor(event, round, pos)
       row.points += pts
-      row.perRound[ri] = finished ? pts : -1
+      row.perRound[ri] = finished ? pts : res.status === 'dsq' ? -2 : -1
       if (finished && pos === 0) row.wins++
       if (finished && pos < 3) row.podiums++
       if (finished && (row.best === null || pos + 1 < row.best)) row.best = pos + 1
@@ -269,22 +203,30 @@ export function driverStandings(event: CompEvent): StandingRow[] {
 }
 
 export interface TeamStandingRow {
+  /** Lowercased team name. */
   teamId: string
+  name: string
+  color: string
   points: number
   wins: number
+  podiums: number
   drivers: string[]
 }
 
+/** Teams score whatever their drivers scored while driving for them. */
 export function teamStandings(event: CompEvent): TeamStandingRow[] {
   const map = new Map<string, TeamStandingRow>()
-  for (const row of driverStandings(event)) {
-    const d = getDriver(row.driverId)
-    if (!d?.teamId) continue
-    const t = map.get(d.teamId) ?? { teamId: d.teamId, points: 0, wins: 0, drivers: [] }
-    t.points += row.points
-    t.wins += row.wins
-    t.drivers.push(d.id)
-    map.set(d.teamId, t)
+  for (const round of event.rounds) {
+    round.results?.forEach((res, pos) => {
+      if (!res.team.trim()) return
+      const key = teamKey(res.team)
+      const t = map.get(key) ?? { teamId: key, name: res.team.trim(), color: teamColor(res.team), points: 0, wins: 0, podiums: 0, drivers: [] }
+      t.points += pointsFor(event, round, pos)
+      if (res.status === 'finished' && pos === 0) t.wins++
+      if (res.status === 'finished' && pos < 3) t.podiums++
+      if (!t.drivers.includes(res.driverId)) t.drivers.push(res.driverId)
+      map.set(key, t)
+    })
   }
   return [...map.values()].sort((a, b) => b.points - a.points || b.wins - a.wins)
 }
@@ -309,24 +251,23 @@ export function careerRankings(events: CompEvent[]) {
 }
 
 export function teamCareerRankings(events: CompEvent[]) {
-  const rows = new Map<string, { teamId: string; points: number; wins: number; podiums: number; titles: number }>()
-  for (const t of teams) rows.set(t.id, { teamId: t.id, points: 0, wins: 0, podiums: 0, titles: 0 })
+  const rows = new Map<
+    string,
+    { teamId: string; name: string; color: string; points: number; wins: number; podiums: number; titles: number; events: number }
+  >()
   for (const ev of events) {
-    const st = driverStandings(ev)
-    for (const r of st) {
-      const tid = getDriver(r.driverId)?.teamId
-      if (!tid) continue
-      const row = rows.get(tid)!
-      row.points += r.points
-      row.wins += r.wins
-      row.podiums += r.podiums
+    const st = teamStandings(ev)
+    for (const t of st) {
+      const row = rows.get(t.teamId) ?? { teamId: t.teamId, name: t.name, color: t.color, points: 0, wins: 0, podiums: 0, titles: 0, events: 0 }
+      row.points += t.points
+      row.wins += t.wins
+      row.podiums += t.podiums
+      row.events++
+      rows.set(t.teamId, row)
     }
-    if (ev.status === 'completed') {
-      const champ = teamStandings(ev)[0]
-      if (champ) rows.get(champ.teamId)!.titles++
-    }
+    if (ev.status === 'completed' && st[0]) rows.get(st[0].teamId)!.titles++
   }
-  return [...rows.values()].sort((a, b) => b.points - a.points)
+  return [...rows.values()].sort((a, b) => b.points - a.points || b.wins - a.wins)
 }
 
 export const eventsWithResults = (events: CompEvent[]) => events.filter((e) => e.rounds.some((r) => r.results))

@@ -1,5 +1,5 @@
 // Shared by the admin event form (hints) and the server action (validation), so keep it free of server imports.
-import { DISCIPLINES, EVENT_STATUSES, rulesets, type Discipline, type EventStatus } from './fixtures'
+import { DISCIPLINES, EVENT_STATUSES, type Discipline, type EventStatus } from './fixtures'
 
 export const EVENT_IMAGES = [
   { src: '/img/hero.png', label: 'Wet circuit at dusk' },
@@ -30,7 +30,8 @@ export const BLURB_MAX = 240
 export const DESCRIPTION_MAX = 6000
 export const ROUNDS_MAX = 30
 
-export type RoundInput = { name: string; venue: string; date: string; laps: number | null; completed: boolean }
+/** `id` is the existing round's row id (null for a new round), so saving keeps its results attached. */
+export type RoundInput = { id: number | null; name: string; venue: string; date: string; laps: number | null; completed: boolean }
 
 export type EventInput = {
   name: string
@@ -110,8 +111,9 @@ export function parseEventForm(get: (key: string) => string): Result {
   if (!Number.isInteger(maxEntries) || maxEntries < 1 || maxEntries > 500)
     return { error: 'Maximum entries must be a whole number between 1 and 500.' }
 
+  // Whether the ruleset exists is checked against the database by the server action.
   const rulesetId = get('rulesetId')
-  if (!rulesets.some((r) => r.id === rulesetId)) return { error: 'Pick a ruleset.' }
+  if (!rulesetId || slugify(rulesetId) !== rulesetId) return { error: 'Pick a ruleset.' }
 
   const image = get('image')
   if (!isPresetImage(image) && !uploadedImageKey(image)) return { error: 'Pick or upload a header image.' }
@@ -147,7 +149,8 @@ export function parseEventForm(get: (key: string) => string): Result {
     const lapsRaw = r?.laps === '' || r?.laps == null ? null : Number(r.laps)
     if (lapsRaw !== null && (!Number.isInteger(lapsRaw) || lapsRaw < 1 || lapsRaw > 10000))
       return { error: `Round ${n}’s laps must be a whole number, or left blank.` }
-    rounds.push({ name: rName, venue: clean(r?.venue, 120), date: rDate, laps: lapsRaw, completed: r?.completed === true })
+    const rid = Number(r?.id)
+    rounds.push({ id: Number.isInteger(rid) && rid > 0 ? rid : null, name: rName, venue: clean(r?.venue, 120), date: rDate, laps: lapsRaw, completed: r?.completed === true })
   }
 
   return {

@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { EventForm, type EventFormValues } from '@/components/admin/EventForm'
-import { rulesets } from '@/lib/fixtures'
+import { rulesetLabels } from '@/lib/rulesets'
 import { today } from '@/lib/format'
 import { EVENT_IMAGES } from '@/lib/event-rules'
 
@@ -17,6 +17,7 @@ const plus = (iso: string, days: number) => {
 
 export default async function NewEventPage() {
   await requireAdmin('/admin/events/new')
+  const rulesets = await rulesetLabels()
   const t = today()
   const start = plus(t, 42)
   const initial: EventFormValues = {
@@ -32,14 +33,14 @@ export default async function NewEventPage() {
     regCloses: plus(t, 28),
     submissionDeadline: plus(t, 35),
     maxEntries: 20,
-    rulesetId: rulesets[0].id,
+    rulesetId: rulesets[0]?.id ?? '',
     venueSummary: '',
     image: EVENT_IMAGES[0].src,
     blurb: '',
     description: '',
     organisers: '',
     doublePoints: false,
-    rounds: [{ name: 'Round 1', venue: '', date: start, laps: null, completed: false }],
+    rounds: [{ id: null, results: 0, name: 'Round 1', venue: '', date: start, laps: null, completed: false }],
   }
   return (
     <div className="pt-8">
@@ -48,7 +49,7 @@ export default async function NewEventPage() {
       </Link>
       <h1 className="mt-6 font-display text-[clamp(2.75rem,7vw,5rem)] font-black uppercase leading-[0.88]">New event</h1>
       <div className="mt-10">
-        <EventForm initial={initial} />
+        <EventForm initial={initial} rulesets={rulesets} />
       </div>
     </div>
   )

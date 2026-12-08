@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { ArrowRight, Calculator, Gauge, MessageSquare, Ruler, ShieldCheck, Trophy } from 'lucide-react'
-import { announcements, DISCORD_URL, driverStandings, getDriver, getTeam } from '@/lib/fixtures'
+import { announcements, DISCORD_URL, driverStandings, getDriver, teamColor } from '@/lib/fixtures'
 import { listEvents } from '@/lib/events'
 import { daysUntil, fmtDate, fmtDay, fmtMonth, fmtGap, fmtRange, fmtWeekday } from '@/lib/format'
 import { cdn } from '@/lib/img'
@@ -24,8 +24,8 @@ export default async function HomePage() {
   const tickerItems = [
     ...events.flatMap((e) =>
       e.rounds
-        .filter((r) => r.results)
-        .map((r) => `${e.name} R${r.round} — ${getDriver(r.results![0][0])?.name} wins`),
+        .filter((r) => r.results?.[0]?.status === 'finished')
+        .map((r) => `${e.name} R${r.round} — ${getDriver(e, r.results![0].driverId).name} wins`),
     ),
     ...announcements.map((a) => a.title),
   ]
@@ -108,12 +108,12 @@ export default async function HomePage() {
                     </p>
                   </div>
                 </div>
-                {lastRound?.results && lastRound.results.length > 1 && (
+                {lastRound?.results && lastRound.results.length > 1 && lastRound.results[1].status === 'finished' && (
                   <div className="border-t border-line-soft px-5 py-4 text-sm">
                     <span className="font-mono text-[11px] uppercase tracking-widest text-smoke">Last round · </span>
                     <span className="text-dust">
-                      {getDriver(lastRound.results[0][0])?.name} won {lastRound.name} by{' '}
-                      <span className="font-mono text-paper">{fmtGap(lastRound.results[1][1], false)}</span>
+                      {getDriver(featured, lastRound.results[0].driverId).name} won {lastRound.name} by{' '}
+                      <span className="font-mono text-paper">{fmtGap(lastRound.results[1], false)}</span>
                     </span>
                   </div>
                 )}
@@ -184,16 +184,15 @@ export default async function HomePage() {
               )}
               <ul>
                 {standings.map((row, i) => {
-                  const d = getDriver(row.driverId)!
-                  const t = getTeam(d.teamId)
+                  const d = getDriver(featured, row.driverId)
                   const gap = i === 0 ? null : standings[0].points - row.points
                   return (
                     <li key={row.driverId} className="flex items-center gap-4 border-b border-line-soft px-6 py-3.5 last:border-0">
                       <PosCell pos={i + 1} />
-                      {t && <TeamSwatch color={t.color} />}
+                      {d.team && <TeamSwatch color={teamColor(d.team)} />}
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">{d.name}</p>
-                        <p className="truncate text-xs text-smoke">{t?.name ?? 'Privateer'}</p>
+                        <p className="truncate text-xs text-smoke">{d.team || 'Privateer'}</p>
                       </div>
                       <span className="w-12 text-right font-mono text-xs text-smoke tabular">{gap ? `−${gap}` : ''}</span>
                       <span className="w-12 text-right font-display text-2xl font-extrabold tabular">{row.points}</span>
@@ -253,8 +252,7 @@ export default async function HomePage() {
                     <li className="col-span-3 font-mono text-xs uppercase tracking-widest text-smoke">Results to be published</li>
                   )}
                   {podium.map((row, i) => {
-                    const d = getDriver(row.driverId)!
-                    const t = getTeam(d.teamId)
+                    const d = getDriver(e, row.driverId)
                     return (
                       <li
                         key={row.driverId}
@@ -265,8 +263,8 @@ export default async function HomePage() {
                         </span>
                         <p className="mt-1 truncate font-medium">{d.name}</p>
                         <p className="flex items-center gap-1.5 truncate text-xs text-smoke">
-                          {t && <TeamSwatch color={t.color} className="h-2.5" />}
-                          {t?.short ?? 'PRV'}
+                          {d.team && <TeamSwatch color={teamColor(d.team)} className="h-2.5" />}
+                          {d.team || 'Privateer'}
                         </p>
                       </li>
                     )
