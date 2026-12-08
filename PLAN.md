@@ -23,10 +23,10 @@ The work is staged so each milestone ships something usable on its own. Mileston
 - Team directory and team profiles (logo, description, members, history).
 - Documents & announcements hub: central repository filtered by event and type, official announcements archive, Discord links.
 
-## 4. User accounts (Netlify Identity)
-- Registration, login, password recovery.
+## 4. User accounts (username + password on Netlify Database)
+- Registration and login — done: `/sign-up`, `/sign-in`, `/account`, sign-out. No email or Discord by design, so there is no self-service password recovery; an admin reset can come with milestone 9.
 - Link an account to a driver profile; profile editing (handle, country, number, bio).
-- Header "Sign in" becomes live.
+- Header "Sign in" becomes live — done.
 
 ## 5. Event registration
 - Register for events with open registration; choose team affiliation.
@@ -49,7 +49,7 @@ The work is staged so each milestone ships something usable on its own. Mileston
 - Manage rulesets and publish new versions.
 
 ## 9. Administration & security
-- Role-based permissions (admin, organiser, steward, driver) via Identity roles, plus per-event organiser assignment.
+- Role-based permissions (admin, organiser, steward, driver) via a roles column on `users`, plus per-event organiser assignment.
 - Activity log of every organiser action.
 - Private Blob storage for vehicles and restricted documents, served through authorised server routes.
 
