@@ -48,7 +48,7 @@ export default function HomePage() {
 
         <div className="mx-auto grid max-w-7xl gap-12 px-5 pb-16 pt-20 md:px-8 md:pb-24 md:pt-28 lg:grid-cols-[1.25fr_1fr]">
           <div>
-            <Eyebrow className="rise">Season 2026/27 · Automation × BeamNG.drive</Eyebrow>
+            <Eyebrow className="rise">Season 2026/27 · Automation × ABeamNG.drive</Eyebrow>
             <h1
               className="rise mt-6 font-display text-[clamp(3.5rem,9vw,7.5rem)] font-black uppercase leading-[0.86] tracking-tight"
               style={{ animationDelay: '80ms' }}
