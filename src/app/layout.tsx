@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Big_Shoulders, Instrument_Sans, JetBrains_Mono } from 'next/font/google'
 import { SiteHeader } from '@/components/SiteHeader'
 import { SiteFooter } from '@/components/SiteFooter'
+import 'flag-icons/css/flag-icons.min.css'
 import './globals.css'
 
 const shoulders = Big_Shoulders({ subsets: ['latin'], axes: ['opsz'], variable: '--font-shoulders' })

@@ -1,14 +1,13 @@
 'use client'
 
 import { startTransition, useActionState, useState } from 'react'
-import clsx from 'clsx'
 import { ArrowDown, ArrowUp, LoaderCircle, Plus, Save, Trash2 } from 'lucide-react'
 import { saveEvent, type FormState } from '@/app/actions/admin'
 import { DISCIPLINES, EVENT_STATUSES, rulesets } from '@/lib/fixtures'
 import { STATUS_LABEL } from '@/lib/format'
-import { cdn } from '@/lib/img'
-import { BLURB_MAX, EVENT_IMAGES, NAME_MAX, ROUNDS_MAX, slugify } from '@/lib/event-rules'
-import { Field, Fieldset, FormMessage, inputCls, labelCls, Select, TextArea } from './fields'
+import { BLURB_MAX, NAME_MAX, ROUNDS_MAX, slugify } from '@/lib/event-rules'
+import { Field, Fieldset, FormMessage, inputCls, Select, TextArea } from './fields'
+import { HeaderImagePicker } from './HeaderImagePicker'
 
 export type EventFormValues = {
   id?: number
@@ -50,7 +49,6 @@ export function EventForm({ initial }: { initial: EventFormValues }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveEvent, {})
   const [name, setName] = useState(initial.name)
   const [slug, setSlug] = useState(initial.slug)
-  const [image, setImage] = useState(initial.image)
   const [rounds, setRounds] = useState<RoundDraft[]>(() =>
     initial.rounds.map((r) => draft({ ...r, laps: r.laps == null ? '' : String(r.laps) })),
   )
@@ -180,33 +178,7 @@ export function EventForm({ initial }: { initial: EventFormValues }) {
       </Fieldset>
 
       <Fieldset title="Presentation" intro="How the event looks on cards and its own page.">
-        <div>
-          <span className={labelCls}>Header image</span>
-          <div className="grid grid-cols-3 gap-2">
-            {EVENT_IMAGES.map((img) => (
-              <label
-                key={img.src}
-                className={clsx(
-                  'group relative cursor-pointer overflow-hidden border-2 transition-colors',
-                  image === img.src ? 'border-signal' : 'border-line hover:border-dust/60',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="image"
-                  value={img.src}
-                  checked={image === img.src}
-                  onChange={() => setImage(img.src)}
-                  className="sr-only"
-                />
-                <img src={cdn(img.src, 320, 160)} alt="" className="aspect-[2/1] w-full object-cover" loading="lazy" />
-                <span className="block bg-ink px-2 py-1.5 font-mono text-[10px] uppercase tracking-widest text-dust">
-                  {img.label}
-                </span>
-              </label>
-            ))}
-          </div>
-        </div>
+        <HeaderImagePicker initial={initial.image} />
         <Field
           label="Venue summary"
           name="venueSummary"

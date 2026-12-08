@@ -7,7 +7,7 @@ import { carFor, driverStandings, getDriver, getRuleset, getTeam, rulesets } fro
 import { getEventBySlug } from '@/lib/events'
 import { daysUntil, fmtDate, fmtGap, fmtRange, fmtWeekday } from '@/lib/format'
 import { cdn } from '@/lib/img'
-import { Eyebrow, PosCell, StatusBadge, TeamSwatch } from '@/components/ui'
+import { Eyebrow, Flag as NationFlag, PosCell, StatusBadge, TeamSwatch } from '@/components/ui'
 import { RegisterButton } from '@/components/RegisterButton'
 
 export const dynamic = 'force-dynamic'
@@ -259,7 +259,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                       <span className="w-10 font-display text-2xl font-black text-smoke tabular">#{d.number}</span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">
-                          {d.name} <span className="font-mono text-xs text-smoke">{d.country}</span>
+                          <NationFlag code={d.country} className="mr-1.5 align-[-1px] text-[13px]" />
+                          {d.name}
                         </p>
                         <p className="flex items-center gap-1.5 truncate text-xs text-dust">
                           {t && <TeamSwatch color={t.color} className="h-2.5" />}

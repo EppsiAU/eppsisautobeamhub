@@ -1,17 +1,20 @@
 'use server'
 
 import { redirect } from 'next/navigation'
+import { revalidatePath } from 'next/cache'
 import { eq } from 'drizzle-orm'
 import { db } from '../../../db'
 import { users } from '../../../db/schema'
-import { endSession, safeNext, startSession, syncOwnerAccount } from '@/lib/auth'
+import { endSession, getCurrentUser, safeNext, startSession, syncOwnerAccount } from '@/lib/auth'
 import { burnPasswordCheck, hashPassword, verifyPassword } from '@/lib/password'
-import { checkDisplayName, checkPassword, checkUsername } from '@/lib/account-rules'
+import { checkDisplayName, checkNationality, checkPassword, checkUsername } from '@/lib/account-rules'
 
 export type AuthState = {
   error?: string
-  fields?: { username?: string; displayName?: string }
+  fields?: { username?: string; displayName?: string; nationality?: string }
 }
+
+export type ProfileState = { error?: string; ok?: string }
 
 const str = (form: FormData, key: string) => {
   const v = form.get(key)
@@ -21,12 +24,15 @@ const str = (form: FormData, key: string) => {
 export async function signUp(_prev: AuthState, form: FormData): Promise<AuthState> {
   const rawUsername = str(form, 'username')
   const rawDisplay = str(form, 'displayName')
-  const fields = { username: rawUsername, displayName: rawDisplay }
+  const rawNationality = str(form, 'nationality')
+  const fields = { username: rawUsername, displayName: rawDisplay, nationality: rawNationality }
 
   const username = checkUsername(rawUsername)
   if (username.error) return { error: username.error, fields }
   const displayName = checkDisplayName(rawDisplay)
   if (displayName.error) return { error: displayName.error, fields }
+  const nationality = checkNationality(rawNationality)
+  if (nationality.error) return { error: nationality.error, fields }
   const password = checkPassword(str(form, 'password'))
   if (password.error) return { error: password.error, fields }
   if (str(form, 'confirm') !== password.value) return { error: 'Passwords don’t match.', fields }
@@ -36,6 +42,7 @@ export async function signUp(_prev: AuthState, form: FormData): Promise<AuthStat
     .values({
       username: username.value!,
       displayName: displayName.value!,
+      nationality: nationality.value,
       passwordHash: await hashPassword(password.value!),
     })
     .onConflictDoNothing({ target: users.username })
@@ -71,6 +78,24 @@ export async function signIn(_prev: AuthState, form: FormData): Promise<AuthStat
 
   await startSession(user.id)
   redirect(safeNext(str(form, 'next')))
+}
+
+/** Signed-in users edit their own display name and nationality. Usernames never change. */
+export async function updateProfile(_prev: ProfileState, form: FormData): Promise<ProfileState> {
+  const user = await getCurrentUser()
+  if (!user) redirect('/sign-in?next=/account')
+  const displayName = checkDisplayName(str(form, 'displayName'))
+  if (displayName.error) return { error: displayName.error }
+  const nationality = checkNationality(str(form, 'nationality'))
+  if (nationality.error) return { error: nationality.error }
+
+  await db
+    .update(users)
+    .set({ displayName: displayName.value!, nationality: nationality.value })
+    .where(eq(users.id, user.id))
+  // Names and flags appear across the site (entry lists, results, admin), so refresh everything.
+  revalidatePath('/', 'layout')
+  return { ok: 'Profile saved.' }
 }
 
 export async function signOut() {

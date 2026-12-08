@@ -8,7 +8,8 @@ import { requireAdmin } from '@/lib/auth'
 import { setRole } from '@/app/actions/admin'
 import { OWNER_USERNAME } from '@/lib/account-rules'
 import { fmtDate } from '@/lib/format'
-import { CreateAccountForm, ResetPasswordForm } from '@/components/admin/AccountForms'
+import { CreateAccountForm, EditDetailsForm, ResetPasswordForm } from '@/components/admin/AccountForms'
+import { Flag } from '@/components/ui'
 
 export const metadata: Metadata = { title: 'Accounts · Admin' }
 export const dynamic = 'force-dynamic'
@@ -16,7 +17,14 @@ export const dynamic = 'force-dynamic'
 export default async function AdminUsersPage() {
   const me = await requireAdmin('/admin/users')
   const list = await db
-    .select({ id: users.id, username: users.username, displayName: users.displayName, role: users.role, createdAt: users.createdAt })
+    .select({
+      id: users.id,
+      username: users.username,
+      displayName: users.displayName,
+      nationality: users.nationality,
+      role: users.role,
+      createdAt: users.createdAt,
+    })
     .from(users)
     .orderBy(asc(users.createdAt))
   const admins = list.filter((u) => u.role === 'admin').length
@@ -41,6 +49,7 @@ export default async function AdminUsersPage() {
               <li key={u.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line py-4">
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2">
+                    <Flag code={u.nationality} className="text-[13px]" />
                     <span className="font-medium text-paper">{u.displayName}</span>
                     <span className="font-mono text-xs text-smoke">@{u.username}</span>
                     {admin && (
@@ -72,6 +81,12 @@ export default async function AdminUsersPage() {
                         {admin ? 'Remove admin' : 'Make admin'}
                       </button>
                     </form>
+                    <EditDetailsForm
+                      userId={u.id}
+                      username={u.username}
+                      displayName={u.displayName}
+                      nationality={u.nationality}
+                    />
                     <ResetPasswordForm userId={u.id} username={u.username} />
                   </div>
                 )}

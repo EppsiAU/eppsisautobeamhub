@@ -16,7 +16,7 @@ import {
   teams,
 } from '@/lib/fixtures'
 import { fmtGap, fmtWeekday } from '@/lib/format'
-import { PosCell, StatusBadge, TeamSwatch } from './ui'
+import { Flag, PosCell, StatusBadge, TeamSwatch } from './ui'
 
 type View = 'event' | 'drivers' | 'teams'
 type EventTab = 'drivers' | 'teams' | 'race'
@@ -161,6 +161,7 @@ export function ResultsBoard({
                         <td className="px-4 py-2.5">
                           <span className="flex items-center gap-2.5">
                             {t && <TeamSwatch color={t.color} />}
+                            <Flag code={d.country} className="text-[13px]" />
                             <span className="font-medium">{d.name}</span>
                             <span className="font-mono text-[11px] text-smoke">{t?.short ?? 'PRV'}</span>
                           </span>
@@ -204,7 +205,16 @@ export function ResultsBoard({
                         <div className="h-full" style={{ width: `${(row.points / max) * 100}%`, background: t.color }} />
                       </div>
                       <p className="mt-2 truncate text-xs text-smoke">
-                        {row.drivers.map((id) => getDriver(id)?.name).join(' · ')}
+                        {row.drivers.map((id, j) => {
+                          const d = getDriver(id)
+                          return (
+                            <span key={id}>
+                              {j > 0 && ' · '}
+                              <Flag code={d?.country} className="mr-1 align-[-1px]" />
+                              {d?.name}
+                            </span>
+                          )
+                        })}
                       </p>
                     </div>
                     <span className="font-display text-3xl font-black tabular">{row.points}</span>
@@ -262,7 +272,8 @@ export function ResultsBoard({
                           <td className="px-4 py-2.5">
                             <span className="flex items-center gap-2.5">
                               {t && <TeamSwatch color={t.color} />}
-                              <span className="font-medium">{d.name}</span>
+                              <Flag code={d.country} className="text-[13px]" />
+                            <span className="font-medium">{d.name}</span>
                               {round.fastestLap?.driverId === id && (
                                 <span className="bg-amber/15 px-1.5 py-0.5 font-mono text-[10px] text-amber">FL {round.fastestLap.time}</span>
                               )}
@@ -309,7 +320,8 @@ export function ResultsBoard({
                       <td className="px-4 py-2.5">
                         <span className="flex items-center gap-2.5">
                           {t && <TeamSwatch color={t.color} />}
-                          <span className="font-medium">{d.name}</span>
+                          <Flag code={d.country} className="text-[13px]" />
+                            <span className="font-medium">{d.name}</span>
                           <span className="font-mono text-[11px] text-smoke">@{d.handle}</span>
                         </span>
                       </td>

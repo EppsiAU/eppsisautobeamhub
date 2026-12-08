@@ -12,6 +12,7 @@ import {
   USERNAME_MIN,
   USERNAME_PATTERN,
 } from '@/lib/account-rules'
+import { NationalitySelect } from './NationalitySelect'
 
 const inputCls =
   'w-full border border-line bg-ink px-3.5 py-3 text-paper outline-none transition-colors placeholder:text-smoke hover:border-dust/50 focus:border-signal focus-visible:outline-none'
@@ -67,8 +68,20 @@ export function AuthForm({ mode, next }: { mode: 'sign-in' | 'sign-up'; next?: s
           required
           maxLength={DISPLAY_MAX}
           defaultValue={state.fields?.displayName}
-          hint="How you appear on entry lists and results. You can use spaces and capitals."
+          hint="How you appear on entry lists and results. You can use spaces and capitals, and change it later."
         />
+      )}
+
+      {isUp && (
+        <label className="block">
+          <span className="mb-2 block font-mono text-[11px] uppercase tracking-[0.18em] text-dust">Nationality</span>
+          <NationalitySelect
+            name="nationality"
+            defaultValue={state.fields?.nationality ?? ''}
+            className={inputCls}
+          />
+          <span className="mt-1.5 block text-xs text-smoke">Optional. Your flag appears next to your name on leaderboards.</span>
+        </label>
       )}
 
       <Field

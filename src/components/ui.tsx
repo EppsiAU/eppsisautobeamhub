@@ -4,6 +4,7 @@ import { ArrowUpRight } from 'lucide-react'
 import type { CompEvent, EventStatus } from '@/lib/fixtures'
 import { STATUS_LABEL, fmtRange } from '@/lib/format'
 import { cdn } from '@/lib/img'
+import { countryName } from '@/lib/countries'
 
 export function StatusBadge({ status, className }: { status: EventStatus; className?: string }) {
   const tone = {
@@ -113,6 +114,20 @@ export function EventCard({ event, index = 0 }: { event: CompEvent; index?: numb
 
 export function TeamSwatch({ color, className }: { color: string; className?: string }) {
   return <span className={clsx('inline-block h-3.5 w-1', className)} style={{ background: color }} aria-hidden="true" />
+}
+
+/** Nationality flag (SVG via flag-icons, so it renders the same on every OS). Renders nothing when unset. */
+export function Flag({ code, className }: { code: string | null | undefined; className?: string }) {
+  const name = countryName(code)
+  if (!code || !name) return null
+  return (
+    <span
+      role="img"
+      aria-label={name}
+      title={name}
+      className={clsx('fi shrink-0 bg-cover shadow-[0_0_0_1px_rgba(255,255,255,0.12)]', `fi-${code}`, className)}
+    />
+  )
 }
 
 export function PosCell({ pos }: { pos: number }) {

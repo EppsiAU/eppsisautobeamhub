@@ -7,6 +7,24 @@ export const EVENT_IMAGES = [
   { src: '/img/hillclimb.png', label: 'Mountain road' },
 ] as const
 
+/** Admin-uploaded header images are stored in Netlify Blobs and served from this path. */
+export const UPLOADED_IMAGE_PREFIX = '/media/event-headers/'
+export const IMAGE_MAX_BYTES = 4 * 1024 * 1024
+/** Longest edge the browser downsizes big uploads to before sending them. */
+export const IMAGE_MAX_EDGE = 2560
+export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'] as const
+
+const UPLOADED_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|avif)$/
+
+/** The Blobs key of an uploaded header image path, or null for built-in images and anything malformed. */
+export function uploadedImageKey(src: string) {
+  if (!src.startsWith(UPLOADED_IMAGE_PREFIX)) return null
+  const key = src.slice(UPLOADED_IMAGE_PREFIX.length)
+  return UPLOADED_KEY.test(key) ? key : null
+}
+
+export const isPresetImage = (src: string) => EVENT_IMAGES.some((i) => i.src === src)
+
 export const NAME_MAX = 80
 export const BLURB_MAX = 240
 export const DESCRIPTION_MAX = 6000
@@ -96,7 +114,7 @@ export function parseEventForm(get: (key: string) => string): Result {
   if (!rulesets.some((r) => r.id === rulesetId)) return { error: 'Pick a ruleset.' }
 
   const image = get('image')
-  if (!EVENT_IMAGES.some((i) => i.src === image)) return { error: 'Pick a header image.' }
+  if (!isPresetImage(image) && !uploadedImageKey(image)) return { error: 'Pick or upload a header image.' }
 
   const blurb = clean(get('blurb'), BLURB_MAX + 1)
   if (blurb.length > BLURB_MAX) return { error: `The short summary must be ${BLURB_MAX} characters or fewer.` }
