@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ArrowRight, Calendar, Download, FileText, Flag, MapPin, Pencil, Trophy, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Calendar, ClipboardList, Download, FileText, Flag, MapPin, Pencil, Trophy, Users } from 'lucide-react'
 import clsx from 'clsx'
 import { ALL_ASPIRATIONS, ALL_DRIVETRAINS, ALL_FUELS, carFor, driverStandings, getDriver, teamColor, type Ruleset } from '@/lib/fixtures'
 import {
@@ -22,11 +22,15 @@ import {
 } from '@/lib/tech'
 import { getEventBySlug } from '@/lib/events'
 import { getRulesetById } from '@/lib/rulesets'
-import { getCurrentUser, isAdmin } from '@/lib/auth'
-import { daysUntil, fmtDate, fmtGap, fmtRaceTime, fmtRange, fmtWeekday } from '@/lib/format'
+import { getCurrentUser } from '@/lib/auth'
+import { canManageEvent } from '@/lib/account-rules'
+import { entryFor } from '@/lib/entries'
+import { getMembership } from '@/lib/teams'
+import { canEditEntry, registrationState } from '@/lib/entry-rules'
+import { daysUntil, fmtDate, fmtGap, fmtRaceTime, fmtRange, fmtWeekday, today } from '@/lib/format'
 import { cdn } from '@/lib/img'
 import { Eyebrow, Flag as NationFlag, PosCell, StatusBadge, TeamSwatch } from '@/components/ui'
-import { RegisterButton } from '@/components/RegisterButton'
+import { EntryPanel } from '@/components/EntryPanel'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,11 +45,19 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const event = await getEventBySlug(slug)
   if (!event) notFound()
   const [rs, viewer] = await Promise.all([getRulesetById(event.rulesetId), getCurrentUser()])
+  const [myEntry, myTeam] = viewer ? await Promise.all([entryFor(event.id, viewer.id), getMembership(viewer.id)]) : [null, null]
+  const manager = canManageEvent(viewer, event.ownerId)
   const latest = [...event.rounds].reverse().find((r) => r.results)
   const standings = driverStandings(event)
-  // Until online registration exists, the entry list shows everyone with a published result.
-  const grid = event.entrants.length ? event.entrants : standings.filter((s) => s.starts > 0).map((s) => s.driverId)
+  // The entry list is every approved entry, then anyone classified in a published result who didn't register online.
+  const classified = standings.filter((s) => s.starts > 0).map((s) => s.driverId)
+  const grid = [...event.entrants, ...classified.filter((id) => !event.entrants.includes(id))]
   const reg = event.registration
+  const regState = registrationState(
+    { status: event.status, regOpens: reg.opens, regCloses: reg.closes, maxEntries: reg.maxEntries },
+    reg.entries,
+    today(),
+  )
   const pct = Math.min(100, Math.round((reg.entries / Math.max(1, reg.maxEntries)) * 100))
 
   return (
@@ -58,8 +70,14 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <Link href="/events" className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-dust hover:text-paper">
             <ArrowLeft className="size-4" /> Event directory
           </Link>
-          {isAdmin(viewer) && (
+          {manager && (
             <div className="mt-4 flex flex-wrap gap-2">
+              <Link
+                href={`/admin/events/${event.id}/entries`}
+                className="inline-flex items-center gap-2 border border-amber/60 bg-ink/70 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-amber hover:bg-amber hover:text-ink"
+              >
+                <ClipboardList className="size-3.5" /> Review entries
+              </Link>
               <Link
                 href={`/admin/events/${event.id}/results`}
                 className="inline-flex items-center gap-2 border border-signal bg-ink/70 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-signal hover:bg-signal hover:text-ink"
@@ -298,6 +316,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 : grid.length
                   ? `${grid.length} driver${grid.length === 1 ? '' : 's'} classified`
                   : 'Grid is empty'}
+              {reg.entries > reg.approved && (
+                <span className="ml-3 align-middle font-mono text-xs font-normal normal-case tracking-normal text-amber">
+                  + {reg.entries - reg.approved} awaiting approval
+                </span>
+              )}
             </h2>
             {grid.length ? (
               <ul className="mt-6 grid gap-px border border-line bg-line sm:grid-cols-2">
@@ -325,7 +348,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             ) : (
               <div className="mt-6 border border-dashed border-line p-10 text-center">
                 <p className="text-dust">
-                  {event.status === 'upcoming' ? `Registration opens ${fmtDate(reg.opens)}. ` : ''}Approved entries appear here.
+                  {regState === 'not-yet' ? `Registration opens ${fmtDate(reg.opens)}. ` : ''}
+                  {regState === 'open' ? 'Registration is open — enter from the panel on this page. ' : ''}Approved entries
+                  appear here.
                 </p>
               </div>
             )}
@@ -358,7 +383,27 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                   </div>
                 ))}
               </dl>
-              <RegisterButton status={event.status} opens={fmtDate(reg.opens)} />
+              <EntryPanel
+                eventId={event.id}
+                path={`/events/${event.slug}`}
+                state={regState}
+                opens={fmtDate(reg.opens)}
+                signedIn={!!viewer}
+                myTeam={myTeam?.name ?? null}
+                entry={
+                  myEntry && {
+                    id: myEntry.id,
+                    status: myEntry.status,
+                    car: myEntry.car,
+                    team: myEntry.team,
+                    teamId: myEntry.teamId,
+                    notes: myEntry.notes,
+                    reviewNote: myEntry.reviewNote,
+                  }
+                }
+                canEdit={canEditEntry(regState)}
+                canWithdraw={event.status !== 'completed'}
+              />
             </div>
           </div>
 

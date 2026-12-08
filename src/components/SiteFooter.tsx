@@ -14,7 +14,7 @@ export function SiteFooter() {
             event, rulebook and result.
           </p>
         </div>
-        <FooterCol title="Compete" links={[['/events', 'Event directory'], ['/events?status=registration', 'Open registrations'], ['/tools', 'Eligibility check']]} />
+        <FooterCol title="Compete" links={[['/events', 'Event directory'], ['/events?status=registration', 'Open registrations'], ['/teams', 'Teams'], ['/tools', 'Eligibility check']]} />
         <FooterCol title="Results" links={[['/results', 'Championship standings'], ['/results?view=drivers', 'Driver rankings'], ['/results?view=teams', 'Team rankings']]} />
         <div>
           <h3 className="font-mono text-[11px] uppercase tracking-[0.2em] text-smoke">Community</h3>

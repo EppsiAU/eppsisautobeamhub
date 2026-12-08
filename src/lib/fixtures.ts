@@ -80,7 +80,17 @@ export interface CompEvent {
   status: EventStatus
   start: string
   end: string
-  registration: { opens: string; closes: string; submissionDeadline: string; maxEntries: number; entries: number }
+  /** `entries` = places taken (pending + approved online entries); `approved` = confirmed entries. */
+  registration: {
+    opens: string
+    closes: string
+    submissionDeadline: string
+    maxEntries: number
+    entries: number
+    approved: number
+  }
+  /** Account that created the event — the organiser who can manage it (admins manage every event). */
+  ownerId: number | null
   rulesetId: string
   /** Name and current version of the event's ruleset (null if it's missing). */
   ruleset: { name: string; version: string } | null
@@ -91,6 +101,7 @@ export interface CompEvent {
   organisers: string[]
   rounds: Round[]
   documents: EventDoc[]
+  /** Driver ids (`u<userId>`) of approved entries, in registration order. */
   entrants: string[]
   pointsSystem: number[]
   /** Everyone who appears in this event's published results, keyed by driverId. */

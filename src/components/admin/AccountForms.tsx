@@ -10,6 +10,9 @@ import {
   USERNAME_MAX,
   USERNAME_MIN,
   USERNAME_PATTERN,
+  ROLE_HINT,
+  ROLE_LABEL,
+  ROLES,
 } from '@/lib/account-rules'
 import { NationalitySelect } from '../NationalitySelect'
 import { Field, FormMessage, inputCls, labelCls, Select } from './fields'
@@ -66,11 +69,8 @@ export function CreateAccountForm() {
       <Select
         label="Role"
         name="role"
-        defaultValue="admin"
-        options={[
-          { value: 'admin', label: 'Admin — can manage events and accounts' },
-          { value: 'user', label: 'Competitor' },
-        ]}
+        defaultValue="user"
+        options={ROLES.map((r) => ({ value: r, label: `${ROLE_LABEL[r]} — ${ROLE_HINT[r].toLowerCase()}` }))}
       />
       <button
         type="submit"

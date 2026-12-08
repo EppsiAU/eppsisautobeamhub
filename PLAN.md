@@ -21,7 +21,7 @@ The work is staged so each milestone ships something usable on its own. Mileston
 ## 3. Remaining public screens
 - Technical regulations library: public ruleset pages (rulesets and version history are already in the database), event-specific overrides, downloadable PDFs.
 - Driver directory and driver profiles (team, history, results).
-- Team directory and team profiles (logo, description, members, history).
+- Done: team directory (`/teams`) and team profiles (description, base country, members, results by event, entries). Logos still to come.
 - Documents & announcements hub: central repository filtered by event and type, official announcements archive, Discord links.
 
 ## 4. User accounts (username + password on Netlify Database)
@@ -30,22 +30,24 @@ The work is staged so each milestone ships something usable on its own. Mileston
 - Link an account to a driver profile; remaining profile fields (number, bio).
 - Header "Sign in" becomes live — done.
 
-## 5. Event registration
-- Register for events with open registration; choose team affiliation.
-- "My entries" screen to manage or withdraw entries; capacity and deadline enforcement.
+## 5. Event registration — done
+- Done: register from the event page while registration is open (car, team or privateer, notes); entries are reviewed by the event's organiser (pending → approved / rejected with a note).
+- Done: "My entries" screen (`/my-entries`) to see status and withdraw; change car/team on the event page while the window is open; capacity and window enforcement.
+- Later: waiting list when full, race numbers, automatic opening by date.
 
 ## 6. Vehicle submissions (Netlify Blobs)
 - Direct upload of Automation/BeamNG export files to a private Blobs store, or an external download link.
 - Revision history per entry; status: submitted → under review → approved / changes requested / rejected.
 - Pre-submission eligibility check reusing the calculators.
 
-## 7. Team management
-- Create teams, edit name/logo (Blobs)/description.
-- Invite members by link or username; roles (captain, driver); leave/remove members.
+## 7. Team management — mostly done
+- Done: team leaders (role) create teams and edit name/country/description; invite by username, accept/decline, leave, remove members, hand over leadership, delete.
+- Still to do: team logos (Blobs), invite links.
 
 ## 8. Organiser dashboard
 - Done: admins create, edit and delete events and their round schedules at `/admin` (double-points toggle for scoring), with built-in or uploaded header images (Blobs).
-- Manage registrations; approve or reject vehicle submissions with notes.
+- Done: manage registrations per event at `/admin/events/[id]/entries` (approve, reject with note, back to pending, remove).
+- Approve or reject vehicle submissions with notes.
 - Publish announcements; upload documents.
 - Done: enter results manually per round at `/admin/events/[id]/results` (accounts or typed names, team, car, time/gap, DNF/DSQ, fastest lap) and publish them (draft → published).
 - Done: create, edit, duplicate and delete rulesets at `/admin/rulesets`; changing the version publishes a new revision with a change note.
@@ -53,7 +55,8 @@ The work is staged so each milestone ships something usable on its own. Mileston
 
 ## 9. Administration & security
 - Done: `admin` vs `user` role on `users`, admin account management at `/admin/users` (create accounts, promote/demote, reset passwords).
-- Still to do: finer roles (organiser, steward) and per-event organiser assignment.
+- Done: organiser role (creates events and manages only their own) and team leader role (can create a team).
+- Still to do: steward role, handing an event to another organiser.
 - Activity log of every organiser action.
 - Private Blob storage for vehicles and restricted documents, served through authorised server routes.
 

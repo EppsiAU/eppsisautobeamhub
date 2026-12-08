@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { Menu, X, MessageSquare, ShieldCheck, UserRound } from 'lucide-react'
+import { ClipboardList, Menu, X, MessageSquare, ShieldCheck, UserRound } from 'lucide-react'
 import clsx from 'clsx'
 import { Logo } from './Logo'
 import { DISCORD_URL } from '@/lib/fixtures'
@@ -11,6 +11,7 @@ import { DISCORD_URL } from '@/lib/fixtures'
 const NAV = [
   { href: '/events', label: 'Events' },
   { href: '/results', label: 'Results' },
+  { href: '/teams', label: 'Teams' },
   { href: '/tools', label: 'Tools' },
 ]
 
@@ -45,7 +46,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto hidden items-center gap-3 md:flex">
-          {user?.isAdmin && (
+          {user?.isStaff && (
             <Link
               href="/admin"
               className={clsx(
@@ -53,14 +54,25 @@ export function SiteHeader() {
                 active('/admin') ? 'border-signal bg-signal text-ink' : 'border-signal/50 text-signal hover:bg-signal hover:text-ink',
               )}
             >
-              <ShieldCheck className="size-4" /> Admin
+              <ShieldCheck className="size-4" /> {user.isAdmin ? 'Admin' : 'Organiser'}
+            </Link>
+          )}
+          {user && (
+            <Link
+              href="/my-entries"
+              className={clsx(
+                'hidden items-center gap-2 px-3 py-2 text-sm transition-colors lg:flex',
+                active('/my-entries') ? 'text-paper' : 'text-dust hover:text-paper',
+              )}
+            >
+              <ClipboardList className="size-4" /> My entries
             </Link>
           )}
           <a
             href={DISCORD_URL}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-2 px-3 py-2 text-sm text-dust transition-colors hover:text-paper"
+            className="hidden items-center gap-2 px-3 py-2 text-sm text-dust transition-colors hover:text-paper lg:flex"
           >
             <MessageSquare className="size-4" /> Discord
           </a>
@@ -104,9 +116,14 @@ export function SiteHeader() {
               {n.label}
             </Link>
           ))}
-          {user?.isAdmin && (
+          {user?.isStaff && (
             <Link href="/admin" onClick={() => setOpen(false)} className="mt-5 flex items-center gap-2 text-signal">
-              <ShieldCheck className="size-4" /> Admin · manage events
+              <ShieldCheck className="size-4" /> {user.isAdmin ? 'Admin' : 'Organiser'} · manage events
+            </Link>
+          )}
+          {user && (
+            <Link href="/my-entries" onClick={() => setOpen(false)} className="mt-5 flex items-center gap-2 text-paper">
+              <ClipboardList className="size-4" /> My entries
             </Link>
           )}
           <Link
@@ -125,7 +142,7 @@ export function SiteHeader() {
   )
 }
 
-type HeaderUser = { username: string; displayName: string; isAdmin: boolean } | null
+type HeaderUser = { username: string; displayName: string; isAdmin: boolean; isStaff: boolean } | null
 
 export const PROFILE_CHANGED = 'ab:profile-changed'
 

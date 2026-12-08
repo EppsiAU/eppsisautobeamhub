@@ -1,19 +1,19 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ArrowUpRight, Trophy } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, ClipboardList, Trophy } from 'lucide-react'
 import { EventForm } from '@/components/admin/EventForm'
 import { DeleteEventButton } from '@/components/admin/DeleteEventButton'
 import { getEventResultsForEdit } from '@/lib/events'
 import { rulesetLabels } from '@/lib/rulesets'
 
-import { requireAdmin } from '@/lib/auth'
+import { requireEventManager } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
 export default async function EditEventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  await requireAdmin(`/admin/events/${id}`)
   const num = Number(id)
+  await requireEventManager(num, `/admin/events/${id}`)
   const [found, rulesets] = await Promise.all([
     Number.isInteger(num) && num > 0 ? getEventResultsForEdit(num) : undefined,
     rulesetLabels(),
@@ -28,6 +28,12 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           <ArrowLeft className="size-4" /> All events
         </Link>
         <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href={`/admin/events/${e.id}/entries`}
+            className="inline-flex items-center gap-2 border border-amber/60 px-3.5 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-amber hover:bg-amber hover:text-ink"
+          >
+            <ClipboardList className="size-4" /> Entries
+          </Link>
           <Link
             href={`/admin/events/${e.id}/results`}
             className="inline-flex items-center gap-2 border border-signal px-3.5 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-signal hover:bg-signal hover:text-ink"
@@ -80,7 +86,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       <section className="mt-16 grid gap-6 border border-red/30 p-6 md:grid-cols-[1fr_auto] md:items-center">
         <div>
           <p className="font-display text-2xl font-extrabold uppercase">Danger zone</p>
-          <p className="mt-1 text-sm text-dust">Deleting removes the event, its schedule and all of its results from the site immediately.</p>
+          <p className="mt-1 text-sm text-dust">Deleting removes the event, its schedule, its entries and all of its results from the site immediately.</p>
         </div>
         <DeleteEventButton id={e.id} name={e.name} />
       </section>

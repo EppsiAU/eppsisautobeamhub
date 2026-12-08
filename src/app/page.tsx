@@ -43,8 +43,8 @@ export default async function HomePage() {
       {/* ── Hero ───────────────────────────────────────────── */}
       <section className="relative isolate overflow-hidden border-b border-line">
         <img
-          src={cdn('/img/hero.png', 1800)}
-          alt="A GT race car throwing spray on a wet circuit at dusk"
+          src={cdn('/img/street-jump.jpg', 1800)}
+          alt="A white number 01 muscle car airborne over a city street in BeamNG.drive"
           className="absolute inset-0 -z-10 h-full w-full object-cover object-[70%_center]"
           fetchPriority="high"
         />

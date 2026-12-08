@@ -12,8 +12,38 @@ export const PASSWORD_MAX = 128
 export const OWNER_USERNAME = 'eppsiadmin'
 export const OWNER_DISPLAY_NAME = 'Eppsi'
 
-export type Role = 'admin' | 'user'
-export const ROLES: Role[] = ['user', 'admin']
+/**
+ * - admin: everything (all events, rulesets, accounts and teams).
+ * - organiser: creates events and manages only the events they created (schedule, results, entries).
+ * - team_leader: can create a team (and then runs it).
+ * - user: a competitor — registers for events and joins teams by invite.
+ */
+export type Role = 'admin' | 'organiser' | 'team_leader' | 'user'
+export const ROLES: Role[] = ['user', 'team_leader', 'organiser', 'admin']
+
+export const ROLE_LABEL: Record<Role, string> = {
+  admin: 'Admin',
+  organiser: 'Organiser',
+  team_leader: 'Team leader',
+  user: 'Competitor',
+}
+
+export const ROLE_HINT: Record<Role, string> = {
+  admin: 'Manages every event, ruleset, account and team',
+  organiser: 'Creates events and manages only their own',
+  team_leader: 'Can create and run a team',
+  user: 'Registers for events and joins teams',
+}
+
+export const toRole = (raw: unknown): Role => (ROLES.includes(raw as Role) ? (raw as Role) : 'user')
+
+type HasRole = { role: Role } | null | undefined
+/** Admins and organisers can open race control (/admin). */
+export const isStaff = (u: HasRole) => u?.role === 'admin' || u?.role === 'organiser'
+export const canCreateTeam = (u: HasRole) => u?.role === 'admin' || u?.role === 'team_leader'
+/** Admins manage every event; organisers only the ones they created. */
+export const canManageEvent = (u: ({ id: number } & { role: Role }) | null | undefined, ownerId: number | null) =>
+  u?.role === 'admin' || (u?.role === 'organiser' && ownerId !== null && ownerId === u.id)
 
 export function checkUsername(raw: string) {
   const u = raw.trim().toLowerCase()

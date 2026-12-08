@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { eq, inArray } from 'drizzle-orm'
 import { db } from '../../../db'
 import { events, roundResults, rounds, users } from '../../../db/schema'
-import { requireAdmin } from '@/lib/auth'
+import { requireEventManager, requireStaff } from '@/lib/auth'
 import { isCountryCode } from '@/lib/countries'
 import { parseResultsPayload } from '@/lib/result-rules'
 import type { FormState } from './admin'
@@ -14,7 +14,7 @@ import type { FormState } from './admin'
  * otherwise they're kept as a draft only admins see. Called directly from the results editor.
  */
 export async function saveRoundResults(payload: string): Promise<FormState> {
-  await requireAdmin()
+  await requireStaff()
   let raw: unknown
   try {
     raw = JSON.parse(payload)
@@ -31,6 +31,8 @@ export async function saveRoundResults(payload: string): Promise<FormState> {
     .where(eq(rounds.id, roundId))
     .limit(1)
   if (!round) return { error: 'That round no longer exists — reload the page.' }
+  // Organisers can only enter results for events they created.
+  await requireEventManager(round.eventId)
 
   // Account rows store the account's current display name as a fallback.
   const ids = rows.flatMap((r) => (r.userId !== null ? [r.userId] : []))
@@ -72,5 +74,5 @@ export async function saveRoundResults(payload: string): Promise<FormState> {
   if (!rows.length) return { ok: `Cleared the results for ${round.name}.` }
   return publish
     ? { ok: `Published ${round.name} — ${rows.length} result${rows.length === 1 ? '' : 's'} are live.` }
-    : { ok: `Saved ${round.name} as a draft. Only admins can see it until you publish.` }
+    : { ok: `Saved ${round.name} as a draft. Only race control can see it until you publish.` }
 }

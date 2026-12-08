@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import clsx from 'clsx'
-import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, LoaderCircle, Plus, Send, Timer, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ClipboardList, Copy, Eye, EyeOff, LoaderCircle, Plus, Send, Timer, Trash2 } from 'lucide-react'
 import { saveRoundResults } from '@/app/actions/results'
 import type { FormState } from '@/app/actions/admin'
 import type { ResultStatus } from '@/lib/fixtures'
@@ -25,6 +25,9 @@ export type EditorResult = {
   lapsDown: number
   fastestLapMs: number | null
 }
+
+/** An approved event entry, used to fill a round's rows. */
+export type EditorEntry = { userId: number; team: string; car: string }
 
 export type EditorRound = {
   id: number
@@ -93,10 +96,15 @@ export function ResultsEditor({
   rounds,
   accounts,
   pointsSystem,
+  teamNames = [],
+  entryList = [],
 }: {
   rounds: EditorRound[]
   accounts: EditorAccount[]
   pointsSystem: number[]
+  /** Registered teams, offered as suggestions alongside team names already used in this event. */
+  teamNames?: string[]
+  entryList?: EditorEntry[]
 }) {
   // Start on the latest round with results, else the first one still to run.
   const initialRound =
@@ -113,15 +121,15 @@ export function ResultsEditor({
 
   // Suggestions for team and car names already used anywhere in this event.
   const suggestions = useMemo(() => {
-    const teams = new Set<string>()
-    const cars = new Set<string>()
+    const teams = new Set<string>(teamNames)
+    const cars = new Set<string>(entryList.map((e) => e.car))
     for (const d of Object.values(drafts))
       for (const r of d.rows) {
         if (r.team.trim()) teams.add(r.team.trim())
         if (r.car.trim()) cars.add(r.car.trim())
       }
     return { teams: [...teams].sort(), cars: [...cars].sort() }
-  }, [drafts])
+  }, [drafts, teamNames, entryList])
 
   if (!round) return <p className="mt-10 text-dust">This event has no rounds yet. Add one to the schedule first.</p>
 
@@ -147,6 +155,13 @@ export function ResultsEditor({
     setDraft((d) => ({
       ...d,
       rows: prevRows.map((r) => blankRow({ userId: r.userId, name: r.name, nationality: r.nationality, team: r.team, car: r.car })),
+      flTime: '',
+    }))
+
+  const loadEntries = () =>
+    setDraft((d) => ({
+      ...d,
+      rows: entryList.map((e) => blankRow({ userId: String(e.userId), team: e.team, car: e.car })),
       flTime: '',
     }))
 
@@ -410,6 +425,18 @@ export function ResultsEditor({
               className="flex items-center gap-2 border border-dashed border-line px-4 py-3 text-sm text-dust transition-colors hover:border-signal hover:text-paper"
             >
               <Copy className="size-4" /> Copy drivers from R{prev.round}
+            </button>
+          )}
+          {entryList.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                if (draft.rows.length && !confirm('Replace this round’s rows with the approved entry list?')) return
+                loadEntries()
+              }}
+              className="flex items-center gap-2 border border-dashed border-line px-4 py-3 text-sm text-dust transition-colors hover:border-signal hover:text-paper"
+            >
+              <ClipboardList className="size-4" /> Load entry list ({entryList.length})
             </button>
           )}
         </div>

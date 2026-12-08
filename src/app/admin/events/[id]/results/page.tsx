@@ -5,7 +5,9 @@ import { asc } from 'drizzle-orm'
 import { ArrowLeft, ArrowUpRight, Pencil } from 'lucide-react'
 import { db } from '../../../../../../db'
 import { users } from '../../../../../../db/schema'
-import { requireAdmin } from '@/lib/auth'
+import { requireEventManager } from '@/lib/auth'
+import { activeEntriesFor } from '@/lib/entries'
+import { teamNames } from '@/lib/teams'
 import { getEventResultsForEdit } from '@/lib/events'
 import { POINTS_STD } from '@/lib/fixtures'
 import { ResultsEditor } from '@/components/admin/ResultsEditor'
@@ -15,14 +17,16 @@ export const dynamic = 'force-dynamic'
 
 export default async function EventResultsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  await requireAdmin(`/admin/events/${id}/results`)
   const num = Number(id)
-  const [found, accounts] = await Promise.all([
+  await requireEventManager(num, `/admin/events/${id}/results`)
+  const [found, accounts, entries, teams] = await Promise.all([
     Number.isInteger(num) && num > 0 ? getEventResultsForEdit(num) : undefined,
     db
       .select({ id: users.id, username: users.username, displayName: users.displayName, nationality: users.nationality })
       .from(users)
       .orderBy(asc(users.displayName)),
+    activeEntriesFor([num]),
+    teamNames(),
   ])
   if (!found) notFound()
   const { event: e, rounds } = found
@@ -55,6 +59,10 @@ export default async function EventResultsPage({ params }: { params: Promise<{ i
         key={e.id}
         pointsSystem={POINTS_STD.map((p) => p * e.pointsMultiplier)}
         accounts={accounts}
+        teamNames={teams}
+        entryList={entries
+          .filter((x) => x.status === 'approved')
+          .map((x) => ({ userId: x.userId, team: x.team, car: x.car }))}
         rounds={rounds.map((r) => ({
           id: r.id,
           round: r.round,

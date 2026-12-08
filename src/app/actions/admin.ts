@@ -5,11 +5,20 @@ import { revalidatePath } from 'next/cache'
 import { and, eq, inArray, like, ne, or, sql } from 'drizzle-orm'
 import { db } from '../../../db'
 import { events, rounds, rulesets, sessions, users } from '../../../db/schema'
-import { requireAdmin } from '@/lib/auth'
+import { requireAdmin, requireStaff } from '@/lib/auth'
 import { hashPassword } from '@/lib/password'
 import { parseEventForm, uploadedImageKey, type RoundInput } from '@/lib/event-rules'
 import { deleteHeaderImageIfUnused, headerImageExists } from '@/lib/event-images'
-import { checkDisplayName, checkNationality, checkPassword, checkUsername, OWNER_USERNAME } from '@/lib/account-rules'
+import {
+  canManageEvent,
+  checkDisplayName,
+  checkNationality,
+  checkPassword,
+  checkUsername,
+  OWNER_USERNAME,
+  ROLE_LABEL,
+  toRole,
+} from '@/lib/account-rules'
 
 export type FormState = { error?: string; ok?: string }
 
@@ -39,7 +48,8 @@ async function uniqueSlug(base: string, ignoreId?: number) {
 }
 
 export async function saveEvent(_prev: FormState, form: FormData): Promise<FormState> {
-  const admin = await requireAdmin()
+  // Admins edit any event; organisers create events and edit only their own.
+  const admin = await requireStaff()
   const parsed = parseEventForm((k) => str(form, k))
   if (!parsed.value) return { error: parsed.error }
   const { rounds: roundList, slug: wantedSlug, ...fields } = parsed.value
@@ -52,7 +62,10 @@ export async function saveEvent(_prev: FormState, form: FormData): Promise<FormS
     return { error: 'That uploaded image couldn’t be found — upload it again.' }
 
   // Remember the old header so a replaced upload can be removed after saving.
-  const [previous] = id ? await db.select({ image: events.image }).from(events).where(eq(events.id, id)).limit(1) : []
+  const [previous] = id
+    ? await db.select({ image: events.image, createdBy: events.createdBy }).from(events).where(eq(events.id, id)).limit(1)
+    : []
+  if (id && (!previous || !canManageEvent(admin, previous.createdBy))) return { error: 'That event no longer exists.' }
 
   const [ruleset] = await db.select({ id: rulesets.id }).from(rulesets).where(eq(rulesets.id, fields.rulesetId)).limit(1)
   if (!ruleset) return { error: 'That ruleset no longer exists — pick another.' }
@@ -117,11 +130,14 @@ export async function saveEvent(_prev: FormState, form: FormData): Promise<FormS
 }
 
 export async function deleteEvent(form: FormData) {
-  await requireAdmin()
+  const user = await requireStaff()
   const id = Number(str(form, 'id'))
   if (Number.isInteger(id)) {
-    const [gone] = await db.delete(events).where(eq(events.id, id)).returning({ image: events.image })
-    await deleteHeaderImageIfUnused(gone?.image)
+    const [row] = await db.select({ createdBy: events.createdBy }).from(events).where(eq(events.id, id)).limit(1)
+    if (row && canManageEvent(user, row.createdBy)) {
+      const [gone] = await db.delete(events).where(eq(events.id, id)).returning({ image: events.image })
+      await deleteHeaderImageIfUnused(gone?.image)
+    }
   }
   refreshPublic()
   redirect('/admin?deleted=1')
@@ -137,7 +153,7 @@ export async function createAccount(_prev: FormState, form: FormData): Promise<F
   if (nationality.error) return { error: nationality.error }
   const password = checkPassword(str(form, 'password'))
   if (password.error) return { error: password.error }
-  const role = str(form, 'role') === 'admin' ? 'admin' : 'user'
+  const role = toRole(str(form, 'role'))
 
   const [created] = await db
     .insert(users)
@@ -153,13 +169,13 @@ export async function createAccount(_prev: FormState, form: FormData): Promise<F
   if (!created) return { error: 'That username is taken — try another.' }
 
   revalidatePath('/admin/users')
-  return { ok: `Created ${role === 'admin' ? 'admin' : 'account'} @${username.value}.` }
+  return { ok: `Created ${ROLE_LABEL[role].toLowerCase()} account @${username.value}.` }
 }
 
 export async function setRole(form: FormData) {
   const admin = await requireAdmin('/admin/users')
   const id = Number(str(form, 'id'))
-  const role = str(form, 'role') === 'admin' ? 'admin' : 'user'
+  const role = toRole(str(form, 'role'))
   // Nobody can demote themselves (avoids locking the last admin out) or the owner account.
   if (!Number.isInteger(id) || id === admin.id) return
   await db
