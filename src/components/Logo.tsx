@@ -13,7 +13,7 @@ export function Logo() {
     <span className="flex items-center gap-2.5">
       <LogoMark className="h-6 w-10 text-paper" />
       <span className="font-display text-2xl font-extrabold uppercase leading-none tracking-wide">
-        Auto<span className="text-signal">-</span>Beam
+        Eppsi&apos;s Simracing Hub
       </span>
     </span>
   )
