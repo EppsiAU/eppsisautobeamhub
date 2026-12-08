@@ -9,6 +9,7 @@ import { requireAdmin, requireStaff } from '@/lib/auth'
 import { hashPassword } from '@/lib/password'
 import { parseEventForm, uploadedImageKey, type RoundInput } from '@/lib/event-rules'
 import { deleteHeaderImageIfUnused, headerImageExists } from '@/lib/event-images'
+import { purgeEventFiles } from '@/lib/vehicle-files'
 import {
   canManageEvent,
   checkDisplayName,
@@ -135,6 +136,7 @@ export async function deleteEvent(form: FormData) {
   if (Number.isInteger(id)) {
     const [row] = await db.select({ createdBy: events.createdBy }).from(events).where(eq(events.id, id)).limit(1)
     if (row && canManageEvent(user, row.createdBy)) {
+      await purgeEventFiles(id)
       const [gone] = await db.delete(events).where(eq(events.id, id)).returning({ image: events.image })
       await deleteHeaderImageIfUnused(gone?.image)
     }

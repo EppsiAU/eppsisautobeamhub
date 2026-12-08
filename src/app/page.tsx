@@ -1,8 +1,10 @@
 import Link from 'next/link'
 import { ArrowRight, Calculator, Gauge, MessageSquare, Ruler, ShieldCheck, Trophy } from 'lucide-react'
-import { announcements, DISCORD_URL, driverStandings, getDriver, teamColor } from '@/lib/fixtures'
+import { DISCORD_URL, driverStandings, getDriver, teamColor } from '@/lib/fixtures'
 import { listEvents } from '@/lib/events'
-import { daysUntil, fmtDate, fmtDay, fmtMonth, fmtGap, fmtRange, fmtWeekday } from '@/lib/format'
+import { listAnnouncements } from '@/lib/announcements'
+import { AnnouncementList } from '@/components/AnnouncementList'
+import { daysUntil, fmtDay, fmtMonth, fmtGap, fmtRange, fmtWeekday } from '@/lib/format'
 import { cdn } from '@/lib/img'
 import { EventCard, Eyebrow, PosCell, SectionHeading, StatusBadge, TeamSwatch } from '@/components/ui'
 
@@ -10,7 +12,7 @@ import { EventCard, Eyebrow, PosCell, SectionHeading, StatusBadge, TeamSwatch } 
 export const dynamic = 'force-dynamic'
 
 export default async function HomePage() {
-  const events = await listEvents()
+  const [events, announcements] = await Promise.all([listEvents(), listAnnouncements(5)])
   const live = events.filter((e) => e.status === 'live')
   const upcoming = events
     .filter((e) => e.status === 'registration' || e.status === 'upcoming')
@@ -283,36 +285,15 @@ export default async function HomePage() {
           {announcements.length === 0 && (
             <Empty title="All quiet in race control" body="Official announcements, bulletins and results notices will appear here." />
           )}
-          <ul className="space-y-px">
-            {announcements.map((a) => {
-              const ev = a.eventSlug ? events.find((e) => e.slug === a.eventSlug) : undefined
-              return (
-                <li key={a.id} className="grid gap-4 border-l-2 border-line bg-pit p-5 transition-colors hover:border-signal sm:grid-cols-[120px_1fr]">
-                  <div className="font-mono text-xs text-smoke">
-                    <p className="tabular">{fmtDate(a.date)}</p>
-                    <p className="mt-1.5 inline-block border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-widest text-dust">
-                      {a.tag}
-                    </p>
-                  </div>
-                  <div>
-                    <h3 className="font-medium text-paper">{a.title}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-dust">{a.body}</p>
-                    <p className="mt-3 font-mono text-[11px] uppercase tracking-widest text-smoke">
-                      {a.author}
-                      {ev && (
-                        <>
-                          {' · '}
-                          <Link href={`/events/${ev.slug}`} className="text-dust underline-offset-4 hover:text-signal hover:underline">
-                            {ev.name}
-                          </Link>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+          <AnnouncementList items={announcements} />
+          {announcements.length > 0 && (
+            <Link
+              href="/announcements"
+              className="mt-5 inline-flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-dust hover:text-signal"
+            >
+              All announcements <ArrowRight className="size-4" />
+            </Link>
+          )}
         </div>
 
         <aside className="flex flex-col gap-5 lg:pt-[104px]">

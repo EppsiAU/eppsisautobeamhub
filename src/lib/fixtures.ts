@@ -3,7 +3,7 @@
  *
  * Events, rounds, results and rulesets live in Netlify Database and are loaded through
  * `src/lib/events.ts` and `src/lib/rulesets.ts`; the helpers here run on those query results.
- * Announcements are still an empty placeholder until their milestone (see PLAN.md).
+ * Announcements are loaded through `src/lib/announcements.ts`.
  */
 
 import type { RulesetTech } from './tech'
@@ -122,16 +122,23 @@ export interface Driver {
 }
 
 export interface Announcement {
-  id: string
+  id: number
+  /** Publication date, YYYY-MM-DD. */
   date: string
+  /** Changed after it was first published. */
+  edited: boolean
   title: string
-  tag: 'Regulations' | 'Results' | 'Registration' | 'Series' | 'Schedule'
+  tag: 'General' | 'Regulations' | 'Registration' | 'Schedule' | 'Results' | 'Series'
+  pinned: boolean
+  eventId: number | null
   eventSlug?: string
+  eventName?: string
+  /** Paragraphs separated by blank lines. */
   body: string
   author: string
 }
 
-export const DISCORD_URL = 'https://discord.com'
+export const DISCORD_URL = 'https://discord.gg/zYvPVp6TaT'
 
 export const POINTS_STD = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
 
@@ -139,9 +146,6 @@ export const POINTS_STD = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
 export const ALL_DRIVETRAINS = ['FWD', 'RWD', 'AWD Viscous', 'AWD Helical', 'AWD On Demand', 'AWD Advanced']
 export const ALL_ASPIRATIONS = ['Naturally aspirated', 'Turbocharged', 'Supercharged']
 export const ALL_FUELS = ['Regular unleaded', 'Super unleaded', 'Premium unleaded', 'Race fuel', 'Diesel', 'E85']
-
-// Announcements are empty until their milestone adds real data.
-export const announcements: Announcement[] = []
 
 /* ──────────────────────────────────────────────────────────────
  * Lookups & derived data

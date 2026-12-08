@@ -20,6 +20,11 @@ export function SiteFooter() {
           <h3 className="font-mono text-[11px] uppercase tracking-[0.2em] text-smoke">Community</h3>
           <ul className="mt-4 space-y-2.5 text-sm">
             <li>
+              <Link href="/announcements" className="text-dust hover:text-paper">
+                Announcements
+              </Link>
+            </li>
+            <li>
               <a href={DISCORD_URL} target="_blank" rel="noreferrer" className="text-dust hover:text-paper">
                 Eppsi's Autobeam Hub Discord
               </a>

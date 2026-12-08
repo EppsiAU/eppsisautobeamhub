@@ -9,6 +9,8 @@ import { CAR_MAX, NOTES_MAX, type EntryStatus, type RegistrationState } from '@/
 import { Field, FormMessage, labelCls, TextArea } from './admin/fields'
 import { EntryStatusBadge } from './EntryStatusBadge'
 import { ConfirmButton } from './ConfirmButton'
+import { VehicleFiles } from './VehicleFiles'
+import type { VehicleFileView } from '@/lib/vehicle-file-rules'
 
 export type PanelEntry = {
   id: number
@@ -40,6 +42,7 @@ export function EntryPanel({
   entry,
   canEdit,
   canWithdraw,
+  vehicle,
 }: {
   eventId: number
   path: string
@@ -51,6 +54,8 @@ export function EntryPanel({
   entry: PanelEntry | null
   canEdit: boolean
   canWithdraw: boolean
+  /** The entry's vehicle files and whether new ones can be uploaded. */
+  vehicle?: { files: VehicleFileView[]; canUpload: boolean; deadline: string }
 }) {
   const [editing, setEditing] = useState(false)
 
@@ -112,6 +117,9 @@ export function EntryPanel({
                 </form>
               )}
             </div>
+            {vehicle && entry.status !== 'rejected' && (
+              <VehicleFiles entryId={entry.id} files={vehicle.files} canUpload={vehicle.canUpload} deadline={vehicle.deadline} />
+            )}
           </>
         )}
         <Link href="/my-entries" className="mt-4 block font-mono text-[11px] uppercase tracking-widest text-smoke hover:text-signal">

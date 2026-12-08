@@ -14,6 +14,11 @@ import { Flag, TeamSwatch } from '@/components/ui'
 import { EntryStatusBadge } from '@/components/EntryStatusBadge'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { teamColor } from '@/lib/fixtures'
+import { filesForEntries } from '@/lib/vehicle-files'
+import { fmtBytes, KIND_LABEL, type VehicleFileView } from '@/lib/vehicle-file-rules'
+import { reviewVehicleFile, deleteVehicleFile } from '@/app/actions/vehicle-files'
+import { VehicleFileDownload } from '@/components/VehicleFileDownload'
+import { VehicleFileStatusBadge } from '@/components/VehicleFileStatusBadge'
 
 export const metadata: Metadata = { title: 'Entries · Race control' }
 export const dynamic = 'force-dynamic'
@@ -38,6 +43,11 @@ export default async function EventEntriesPage({ params }: { params: Promise<{ i
   const approved = entries.filter((x) => x.status === 'approved').length
   const pending = entries.filter((x) => x.status === 'pending').length
   const state = registrationState({ ...e, status: e.status as EventStatus }, taken, today())
+  const files = await filesForEntries(entries.map((x) => x.id))
+  const withFile = entries.filter((x) => x.status !== 'rejected' && files.has(x.id)).length
+  const latestStatus = (id: number) => files.get(id)?.[0]?.status
+  const toCheck = entries.filter((x) => x.status !== 'rejected' && latestStatus(x.id) === 'submitted').length
+  const carsApproved = entries.filter((x) => x.status !== 'rejected' && latestStatus(x.id) === 'approved').length
   const sorted = [...entries].sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.createdAt.getTime() - b.createdAt.getTime())
 
   return (
@@ -67,6 +77,10 @@ export default async function EventEntriesPage({ params }: { params: Promise<{ i
           ['Approved', String(approved)],
           ['To review', String(pending)],
           ['Window', `${fmtDate(e.regOpens)} – ${fmtDate(e.regCloses)}`],
+          ['Vehicle files', `${withFile} / ${taken}`],
+          ['Files to check', String(toCheck)],
+          ['Cars approved', String(carsApproved)],
+          ['Files due', fmtDate(e.submissionDeadline)],
         ].map(([k, v]) => (
           <div key={k} className="border-b border-r border-line p-4">
             <dt className="font-mono text-[10px] uppercase tracking-widest text-smoke">{k}</dt>
@@ -80,7 +94,8 @@ export default async function EventEntriesPage({ params }: { params: Promise<{ i
           ? 'Set the event’s status to “Registration open” to start taking entries. '
           : ''}
         Pending and approved entries take up a place; only approved entries appear on the public entry list. Rejecting an
-        entry frees its place, and your note is shown to the driver.
+        entry frees its place, and your note is shown to the driver. Drivers upload their car (Automation .car or BeamNG
+        .zip) from the event page until the vehicle file deadline; check each file below.
       </p>
 
       {sorted.length === 0 ? (
@@ -121,6 +136,7 @@ export default async function EventEntriesPage({ params }: { params: Promise<{ i
                     Note to driver: <span className="text-dust">{x.reviewNote}</span>
                   </p>
                 )}
+                <EntryFiles files={files.get(x.id) ?? []} driver={x.displayName} />
               </div>
 
               <div className="flex flex-col gap-2 lg:items-end">
@@ -177,6 +193,89 @@ export default async function EventEntriesPage({ params }: { params: Promise<{ i
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  )
+}
+
+const fileBtn = 'flex items-center gap-1.5 border px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-widest'
+
+/** The entry's current vehicle file with check controls, plus earlier versions. */
+function EntryFiles({ files, driver }: { files: VehicleFileView[]; driver: string }) {
+  const [current, ...older] = files
+  if (!current) return <p className="mt-3 font-mono text-[11px] uppercase tracking-widest text-smoke">No vehicle file yet</p>
+  return (
+    <div className="mt-3 max-w-2xl border border-line bg-ink p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <VehicleFileStatusBadge status={current.status} />
+        <span className="min-w-0 break-all text-sm text-paper">{current.fileName}</span>
+        <span className="font-mono text-[11px] text-smoke">
+          {KIND_LABEL[current.kind]} · {fmtBytes(current.sizeBytes)} · {fmtDate(current.uploadedAt.slice(0, 10))}
+        </span>
+      </div>
+      {current.reviewNote && (
+        <p className="mt-2 text-sm text-smoke">
+          Note on file: <span className="text-dust">{current.reviewNote}</span>
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <VehicleFileDownload file={current} />
+        <form action={reviewVehicleFile} className="flex min-w-0 flex-1 flex-wrap gap-2">
+          <input type="hidden" name="fileId" value={current.id} />
+          <input
+            name="note"
+            maxLength={REVIEW_NOTE_MAX}
+            defaultValue={current.reviewNote}
+            placeholder="Note on the car (optional)"
+            aria-label={`Note on ${driver}’s car`}
+            className="min-w-0 flex-1 border border-line bg-pit px-3 py-1.5 text-sm text-paper outline-none placeholder:text-smoke focus:border-signal"
+          />
+          {current.status !== 'approved' && (
+            <button name="status" value="approved" className={clsx(fileBtn, 'border-green/60 text-green hover:bg-green hover:text-ink')}>
+              <Check className="size-3.5" /> Approve car
+            </button>
+          )}
+          {current.status !== 'changes' && (
+            <button name="status" value="changes" className={clsx(fileBtn, 'border-signal/60 text-signal hover:bg-signal hover:text-ink')}>
+              <Pencil className="size-3.5" /> Request changes
+            </button>
+          )}
+          {current.status !== 'rejected' && (
+            <button name="status" value="rejected" className={clsx(fileBtn, 'border-red/50 text-red hover:bg-red hover:text-ink')}>
+              <X className="size-3.5" /> Reject car
+            </button>
+          )}
+          {current.status !== 'submitted' && (
+            <button name="status" value="submitted" className={clsx(fileBtn, 'border-line text-dust hover:border-dust hover:text-paper')}>
+              <RotateCcw className="size-3.5" /> Reset
+            </button>
+          )}
+        </form>
+      </div>
+      {older.length > 0 && (
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-widest text-smoke hover:text-paper">
+            Earlier versions · {older.length}
+          </summary>
+          <ul className="mt-2 space-y-2">
+            {older.map((f) => (
+              <li key={f.id} className="flex flex-wrap items-center gap-2 border-l border-line pl-3">
+                <VehicleFileStatusBadge status={f.status} />
+                <span className="min-w-0 break-all text-dust">{f.fileName}</span>
+                <span className="font-mono text-[10px] text-smoke">
+                  {fmtBytes(f.sizeBytes)} · {fmtDate(f.uploadedAt.slice(0, 10))}
+                </span>
+                <VehicleFileDownload file={f} label="Get" />
+                <form action={deleteVehicleFile}>
+                  <input type="hidden" name="fileId" value={f.id} />
+                  <ConfirmButton message={`Delete ${f.fileName}?`} className={clsx(fileBtn, 'border-line text-smoke hover:border-red hover:text-red')}>
+                    <Trash2 className="size-3.5" />
+                  </ConfirmButton>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   )
