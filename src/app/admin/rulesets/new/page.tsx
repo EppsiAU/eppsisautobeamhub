@@ -2,7 +2,8 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { requireAdmin } from '@/lib/auth'
 import { getRulesetById } from '@/lib/rulesets'
-import type { Ruleset } from '@/lib/fixtures'
+import { ALL_DRIVETRAINS, type Ruleset } from '@/lib/fixtures'
+import { DEFAULT_TECH } from '@/lib/tech'
 import { RulesetForm } from '@/components/admin/RulesetForm'
 
 export const dynamic = 'force-dynamic'
@@ -17,12 +18,13 @@ const BLANK: Ruleset = {
   maxDisplacementCc: 3000,
   tyre: { frontBaseMm: 225, rearBaseMm: 235, refWeightKg: 1000, perHundredKgMm: 10, maxMm: 285 },
   modelYear: { min: 2000, max: 2026 },
-  drivetrains: ['FWD', 'RWD', 'AWD'],
+  drivetrains: [...ALL_DRIVETRAINS],
   aspirations: ['Naturally aspirated', 'Turbocharged'],
   fuels: ['Super unleaded'],
   maxQualityPoints: 0,
   maxPrice: 50000,
   gameVersion: '',
+  tech: DEFAULT_TECH,
   history: [],
 }
 

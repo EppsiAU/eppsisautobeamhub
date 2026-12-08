@@ -131,6 +131,8 @@ export const rulesets = pgTable('rulesets', {
   maxQualityPoints: integer('max_quality_points').notNull(),
   maxPrice: integer('max_price').notNull(),
   gameVersion: text('game_version').notNull().default(''),
+  /** Construction/drivetrain/tyre/brake/aero restrictions. Missing keys read as defaults (src/lib/tech.ts). */
+  tech: jsonb().$type<Record<string, unknown>>().notNull().default({}),
   /** Newest first. */
   history: jsonb().$type<{ version: string; date: string; note: string }[]>().notNull().default([]),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

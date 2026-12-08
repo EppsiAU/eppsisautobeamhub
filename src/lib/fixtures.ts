@@ -6,6 +6,8 @@
  * Announcements are still an empty placeholder until their milestone (see PLAN.md).
  */
 
+import type { RulesetTech } from './tech'
+
 export type EventStatus = 'registration' | 'upcoming' | 'live' | 'completed'
 export type Discipline = 'Circuit' | 'Hillclimb' | 'Endurance' | 'Sprint'
 
@@ -30,6 +32,8 @@ export interface Ruleset {
   maxQualityPoints: number
   maxPrice: number
   gameVersion: string
+  /** Construction, drivetrain, tyre, brake, aero and aid restrictions (see src/lib/tech.ts). */
+  tech: RulesetTech
   history: { version: string; date: string; note: string }[]
 }
 
@@ -121,7 +125,7 @@ export const DISCORD_URL = 'https://discord.com'
 export const POINTS_STD = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
 
 /** Options offered by the ruleset editor and the eligibility checker. */
-export const ALL_DRIVETRAINS = ['FWD', 'RWD', 'AWD']
+export const ALL_DRIVETRAINS = ['FWD', 'RWD', 'AWD Viscous', 'AWD Helical', 'AWD On Demand', 'AWD Advanced']
 export const ALL_ASPIRATIONS = ['Naturally aspirated', 'Turbocharged', 'Supercharged']
 export const ALL_FUELS = ['Regular unleaded', 'Super unleaded', 'Premium unleaded', 'Race fuel', 'Diesel', 'E85']
 

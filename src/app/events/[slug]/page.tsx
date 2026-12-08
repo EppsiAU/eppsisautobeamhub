@@ -3,7 +3,23 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ArrowRight, Calendar, Download, FileText, Flag, MapPin, Pencil, Trophy, Users } from 'lucide-react'
 import clsx from 'clsx'
-import { carFor, driverStandings, getDriver, teamColor } from '@/lib/fixtures'
+import { ALL_ASPIRATIONS, ALL_DRIVETRAINS, ALL_FUELS, carFor, driverStandings, getDriver, teamColor, type Ruleset } from '@/lib/fixtures'
+import {
+  ALL_TYRE_COMPOUNDS,
+  allowedLabel,
+  BODY_TYPES,
+  BRAKE_TYPES,
+  CHASSIS_DESIGNS,
+  CHASSIS_MATERIALS,
+  compoundsByType,
+  DIFFERENTIALS,
+  ENGINE_PLACEMENTS,
+  GEARBOXES,
+  isAwd,
+  PANEL_MATERIALS,
+  RIM_MATERIALS,
+  SUSPENSIONS,
+} from '@/lib/tech'
 import { getEventBySlug } from '@/lib/events'
 import { getRulesetById } from '@/lib/rulesets'
 import { getCurrentUser, isAdmin } from '@/lib/auth'
@@ -230,14 +246,17 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             <p className="mt-3 max-w-2xl text-dust">{rs.summary}</p>
             <dl className="mt-6 grid grid-cols-2 border-l border-t border-line sm:grid-cols-4">
               {[
-                ['Power cap', `${rs.maxHpPerTonne} hp/t`],
+                ['Power-to-weight', `${rs.maxHpPerTonne} hp/t`],
+                ['Max power', rs.tech.maxPowerEnabled ? `${rs.tech.maxPowerHp} hp` : 'No cap'],
                 ['Min weight', `${rs.minWeightKg} kg`],
                 ['Max displacement', `${(rs.maxDisplacementCc / 1000).toFixed(1)} L`],
-                ['Tyre limit', `${rs.tyre.maxMm} mm`],
+                [
+                  'Tyre limit',
+                  rs.tech.tyreSpecEnabled ? `${rs.tech.tyreSpec.frontMaxMm}/${rs.tech.tyreSpec.rearMaxMm} mm` : `${rs.tyre.maxMm} mm`,
+                ],
                 ['Model years', `${rs.modelYear.min}–${rs.modelYear.max}`],
-                ['Drivetrain', rs.drivetrains.join(' / ')],
                 ['Quality points', `≤ +${rs.maxQualityPoints}`],
-                ['Price cap', `$${(rs.maxPrice / 1000).toFixed(rs.maxPrice % 1000 ? 1 : 0)}k`],
+                ['Price cap', rs.tech.priceCapEnabled ? `$${(rs.maxPrice / 1000).toFixed(rs.maxPrice % 1000 ? 1 : 0)}k` : 'No cap'],
               ].map(([k, v]) => (
                 <div key={k} className="border-b border-r border-line p-4">
                   <dt className="font-mono text-[10px] uppercase tracking-widest text-smoke">{k}</dt>
@@ -245,6 +264,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 </div>
               ))}
             </dl>
+            <TechRules rs={rs} />
             <div className="mt-6 grid gap-6 md:grid-cols-[1fr_auto] md:items-start">
               <div>
                 <p className="font-mono text-[11px] uppercase tracking-widest text-smoke">Version history</p>
@@ -380,5 +400,75 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </aside>
       </div>
     </>
+  )
+}
+
+/** Every construction, drivetrain, tyre, brake, aero and aid rule, as label/value rows. */
+function TechRules({ rs }: { rs: Ruleset }) {
+  const t = rs.tech
+  const any = allowedLabel
+  const brakes = (b: Ruleset['tech']['frontBrakes']) =>
+    [any(b.types, BRAKE_TYPES), b.maxDiameterMm != null && `≤ ${b.maxDiameterMm} mm`, b.maxPistons != null && `≤ ${b.maxPistons} pistons`]
+      .filter(Boolean)
+      .join(' · ')
+  const aero = t.aeroScoreEnabled
+    ? `Aero score ≤ ${t.maxAeroScore} kg/m² (total downforce ÷ frontal area)`
+    : [t.maxFrontalAreaM2 != null && `Frontal area ≤ ${t.maxFrontalAreaM2} m²`, t.maxDownforceKg != null && `Total downforce ≤ ${t.maxDownforceKg} kg`]
+        .filter(Boolean)
+        .join(' · ') || 'Unrestricted'
+  const split = t.powerSplit
+  const rows: [string, React.ReactNode][] = [
+    ['Body type', any(t.bodyTypes, BODY_TYPES)],
+    ['Chassis design', any(t.chassisDesigns, CHASSIS_DESIGNS)],
+    ['Chassis material', any(t.chassisMaterials, CHASSIS_MATERIALS)],
+    ['Panel material', any(t.panelMaterials, PANEL_MATERIALS)],
+    ['Engine placement', any(t.enginePlacements, ENGINE_PLACEMENTS)],
+    ['Aspiration', any(rs.aspirations, ALL_ASPIRATIONS)],
+    ['Fuel', any(rs.fuels, ALL_FUELS)],
+    ['Drive type', any(rs.drivetrains, ALL_DRIVETRAINS)],
+  ]
+  if (rs.drivetrains.some(isAwd) && (split.minFrontPct > 0 || split.maxFrontPct < 100))
+    rows.push(['AWD power split', `${split.minFrontPct}–${split.maxFrontPct}% front`])
+  rows.push(
+    ['Gearbox', `${any(t.gearboxes, GEARBOXES)} · up to ${t.maxGears} gears`],
+    ['Differential', any(t.differentials, DIFFERENTIALS)],
+    ['Front suspension', any(t.frontSuspensions, SUSPENSIONS)],
+    ['Rear suspension', any(t.rearSuspensions, SUSPENSIONS)],
+    [
+      'Tyre compounds',
+      t.tyreCompounds.length >= ALL_TYRE_COMPOUNDS.length ? (
+        'Any'
+      ) : (
+        <span className="grid gap-1">
+          {compoundsByType(t.tyreCompounds).map((g) => (
+            <span key={g.type}>
+              <span className="text-smoke">{g.type}:</span> {g.compounds.length >= g.all ? 'any' : g.compounds.join(', ')}
+            </span>
+          ))}
+        </span>
+      ),
+    ],
+  )
+  if (t.tyreSpecEnabled)
+    rows.push([
+      'Max tyre spec',
+      `${t.tyreSpec.frontMaxMm} mm front · ${t.tyreSpec.rearMaxMm} mm rear · rims ≤ ${t.tyreSpec.maxRimIn} in · profile ≥ ${t.tyreSpec.minProfilePct}%`,
+    ])
+  rows.push(
+    ['Rim material', any(t.rimMaterials, RIM_MATERIALS)],
+    ['Front brakes', brakes(t.frontBrakes)],
+    ['Rear brakes', brakes(t.rearBrakes)],
+    ['Aero', aero],
+    ['Traction aids', t.tractionAidsEnabled ? `Required: ${t.tractionAids.join(', ')}` : 'Not required'],
+  )
+  return (
+    <dl className="mt-6 border-t border-line text-sm">
+      {rows.map(([k, v]) => (
+        <div key={k} className="grid gap-1 border-b border-line py-2.5 sm:grid-cols-[180px_1fr] sm:gap-4">
+          <dt className="font-mono text-[10px] uppercase leading-5 tracking-widest text-smoke">{k}</dt>
+          <dd className="text-dust">{v}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
