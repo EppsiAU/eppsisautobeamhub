@@ -31,6 +31,10 @@ import { daysUntil, fmtDate, fmtGap, fmtRaceTime, fmtRange, fmtWeekday, today } 
 import { cdn } from '@/lib/img'
 import { Eyebrow, Flag as NationFlag, PosCell, StatusBadge, TeamSwatch } from '@/components/ui'
 import { EntryPanel } from '@/components/EntryPanel'
+import { AnnouncementList } from '@/components/AnnouncementList'
+import { announcementsForEvent } from '@/lib/announcements'
+import { filesForEntries } from '@/lib/vehicle-files'
+import { uploadsOpen } from '@/lib/vehicle-file-rules'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,9 +48,14 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params
   const event = await getEventBySlug(slug)
   if (!event) notFound()
-  const [rs, viewer] = await Promise.all([getRulesetById(event.rulesetId), getCurrentUser()])
+  const [rs, viewer, notices] = await Promise.all([
+    getRulesetById(event.rulesetId),
+    getCurrentUser(),
+    announcementsForEvent(event.id),
+  ])
   const [myEntry, myTeam] = viewer ? await Promise.all([entryFor(event.id, viewer.id), getMembership(viewer.id)]) : [null, null]
   const manager = canManageEvent(viewer, event.ownerId)
+  const myFiles = myEntry ? ((await filesForEntries([myEntry.id])).get(myEntry.id) ?? []) : []
   const latest = [...event.rounds].reverse().find((r) => r.results)
   const standings = driverStandings(event)
   // The entry list is every approved entry, then anyone classified in a published result who didn't register online.
@@ -136,6 +145,14 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               </p>
             )}
           </section>
+
+          {notices.length > 0 && (
+            <section>
+              <Eyebrow>Race control</Eyebrow>
+              <h2 className="mb-6 mt-3 font-display text-4xl font-extrabold uppercase">Announcements</h2>
+              <AnnouncementList items={notices} full showEvent={false} />
+            </section>
+          )}
 
           {/* Schedule */}
           <section>
@@ -403,6 +420,19 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 }
                 canEdit={canEditEntry(regState)}
                 canWithdraw={event.status !== 'completed'}
+                vehicle={
+                  myEntry
+                    ? {
+                        files: myFiles,
+                        canUpload: uploadsOpen(
+                          { status: event.status, submissionDeadline: reg.submissionDeadline },
+                          myEntry.status,
+                          today(),
+                        ),
+                        deadline: fmtDate(reg.submissionDeadline),
+                      }
+                    : undefined
+                }
               />
             </div>
           </div>

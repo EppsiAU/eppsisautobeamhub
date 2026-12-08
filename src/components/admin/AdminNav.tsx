@@ -6,11 +6,12 @@ import clsx from 'clsx'
 
 const LINKS = [
   { href: '/admin', label: 'Events', match: (p: string) => p === '/admin' || p.startsWith('/admin/events'), adminOnly: false },
+  { href: '/admin/announcements', label: 'Announcements', match: (p: string) => p.startsWith('/admin/announcements'), adminOnly: true },
   { href: '/admin/rulesets', label: 'Rulesets', match: (p: string) => p.startsWith('/admin/rulesets'), adminOnly: true },
   { href: '/admin/users', label: 'Accounts', match: (p: string) => p.startsWith('/admin/users'), adminOnly: true },
 ]
 
-/** Organisers only see Events; rulesets and accounts stay admin-only. */
+/** Organisers only see Events; announcements, rulesets and accounts stay admin-only. */
 export function AdminNav({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname()
   return (

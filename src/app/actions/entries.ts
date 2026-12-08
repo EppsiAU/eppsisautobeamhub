@@ -7,6 +7,7 @@ import { eventEntries, events } from '../../../db/schema'
 import { requireEventManager, requireUser } from '@/lib/auth'
 import { getMembership } from '@/lib/teams'
 import { today } from '@/lib/format'
+import { purgeEntryFiles } from '@/lib/vehicle-files'
 import type { EventStatus } from '@/lib/fixtures'
 import {
   ACTIVE_ENTRY_STATUSES,
@@ -131,6 +132,7 @@ export async function withdrawEntry(form: FormData) {
     .where(and(eq(eventEntries.id, entryId), eq(eventEntries.userId, user.id)))
     .limit(1)
   if (!found || toEntryStatus(found.status) === 'rejected' || found.eventStatus === 'completed') return
+  await purgeEntryFiles(entryId)
   await db.delete(eventEntries).where(eq(eventEntries.id, entryId))
   refresh()
 }
@@ -158,6 +160,7 @@ export async function removeEntry(form: FormData) {
   const [entry] = await db.select({ eventId: eventEntries.eventId }).from(eventEntries).where(eq(eventEntries.id, entryId)).limit(1)
   if (!entry) return
   await requireEventManager(entry.eventId)
+  await purgeEntryFiles(entryId)
   await db.delete(eventEntries).where(eq(eventEntries.id, entryId))
   refresh()
 }

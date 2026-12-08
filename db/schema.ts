@@ -215,9 +215,64 @@ export const eventEntries = pgTable(
   (t) => [unique('event_entries_event_user_key').on(t.eventId, t.userId), index('event_entries_user_id_idx').on(t.userId)],
 )
 
+// Official announcements, written by admins. Optionally tied to an event (shown on its page too).
+export const announcements = pgTable(
+  'announcements',
+  {
+    id: serial().primaryKey(),
+    title: text().notNull(),
+    /** Paragraphs separated by blank lines. */
+    body: text().notNull(),
+    /** One of ANNOUNCEMENT_TAGS in src/lib/announcement-rules.ts. */
+    tag: text().notNull().default('General'),
+    eventId: integer('event_id').references(() => events.id, { onDelete: 'set null' }),
+    /** Pinned announcements sit above the rest on the home page and archive. */
+    pinned: boolean().notNull().default(false),
+    authorId: integer('author_id').references(() => users.id, { onDelete: 'set null' }),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('announcements_event_id_idx').on(t.eventId)],
+)
+
+// Vehicle files (Automation .car exports or BeamNG .zip mods) a driver uploads for their entry.
+// The bytes live in Netlify Blobs as fixed-size chunks `<blob_key>/<n>` (see src/lib/vehicle-files.ts),
+// so large mods fit under the per-request size limit. Every upload is kept as a revision.
+export const vehicleFiles = pgTable(
+  'vehicle_files',
+  {
+    id: serial().primaryKey(),
+    entryId: integer('entry_id')
+      .notNull()
+      .references(() => eventEntries.id, { onDelete: 'cascade' }),
+    eventId: integer('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    fileName: text('file_name').notNull(),
+    /** 'car' (Automation) | 'zip' (BeamNG) */
+    kind: text().notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    chunkSize: integer('chunk_size').notNull(),
+    chunkCount: integer('chunk_count').notNull(),
+    /** Random prefix for this file's chunks in the Blobs store. */
+    blobKey: text('blob_key').notNull().unique(),
+    /** 'uploading' | 'submitted' | 'approved' | 'changes' | 'rejected' */
+    status: text().notNull().default('uploading'),
+    reviewNote: text('review_note').notNull().default(''),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('vehicle_files_entry_id_idx').on(t.entryId), index('vehicle_files_event_id_idx').on(t.eventId)],
+)
+
 export type EventRow = typeof events.$inferSelect
 export type RoundRow = typeof rounds.$inferSelect
 export type RoundResultRow = typeof roundResults.$inferSelect
 export type RulesetRow = typeof rulesets.$inferSelect
 export type TeamRow = typeof teams.$inferSelect
 export type EventEntryRow = typeof eventEntries.$inferSelect
+export type AnnouncementRow = typeof announcements.$inferSelect
+export type VehicleFileRow = typeof vehicleFiles.$inferSelect
