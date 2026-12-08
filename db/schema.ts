@@ -7,7 +7,8 @@ export const users = pgTable('users', {
   username: text().notNull().unique(),
   displayName: text('display_name').notNull(),
   passwordHash: text('password_hash').notNull(),
-  // 'admin' can create/manage events and accounts; everyone else is 'user'.
+  // 'admin' runs everything; 'organiser' manages only the events they created; 'team_leader' can
+  // create a team; everyone else is 'user' (see Role in src/lib/account-rules.ts).
   role: text().notNull().default('user'),
   /** Lowercase flag code from src/lib/countries.ts (ISO 3166-1 alpha-2, or a UK home nation). Optional. */
   nationality: text(),
@@ -139,7 +140,84 @@ export const rulesets = pgTable('rulesets', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
+// Teams are created by team leaders (or admins). The creator leads the team; leadership can be handed over.
+export const teams = pgTable('teams', {
+  id: serial().primaryKey(),
+  slug: text().notNull().unique(),
+  name: text().notNull(),
+  /** Trimmed, lowercased name so team names are unique case-insensitively (and match result team names). */
+  nameKey: text('name_key').notNull().unique(),
+  /** Optional flag code from src/lib/countries.ts. */
+  nationality: text(),
+  description: text().notNull().default(''),
+  leaderId: integer('leader_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+// A driver belongs to at most one team at a time (unique user_id). The leader is a member too.
+export const teamMembers = pgTable(
+  'team_members',
+  {
+    id: serial().primaryKey(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('team_members_team_id_idx').on(t.teamId)],
+)
+
+// Leaders invite drivers by username; the driver accepts or declines from their account.
+export const teamInvites = pgTable(
+  'team_invites',
+  {
+    id: serial().primaryKey(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    invitedBy: integer('invited_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('team_invites_team_user_key').on(t.teamId, t.userId), index('team_invites_user_id_idx').on(t.userId)],
+)
+
+// Online event registration: one entry per driver per event, reviewed by the event's organiser.
+export const eventEntries = pgTable(
+  'event_entries',
+  {
+    id: serial().primaryKey(),
+    eventId: integer('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The team the driver entered for (null = privateer). The name is kept if the team is deleted. */
+    teamId: integer('team_id').references(() => teams.id, { onDelete: 'set null' }),
+    teamName: text('team_name').notNull().default(''),
+    car: text().notNull(),
+    notes: text().notNull().default(''),
+    /** 'pending' | 'approved' | 'rejected'. Pending and approved entries take up a place. */
+    status: text().notNull().default('pending'),
+    /** Organiser's note to the driver, e.g. why an entry was rejected. */
+    reviewNote: text('review_note').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('event_entries_event_user_key').on(t.eventId, t.userId), index('event_entries_user_id_idx').on(t.userId)],
+)
+
 export type EventRow = typeof events.$inferSelect
 export type RoundRow = typeof rounds.$inferSelect
 export type RoundResultRow = typeof roundResults.$inferSelect
 export type RulesetRow = typeof rulesets.$inferSelect
+export type TeamRow = typeof teams.$inferSelect
+export type EventEntryRow = typeof eventEntries.$inferSelect

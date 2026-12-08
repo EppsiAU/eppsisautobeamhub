@@ -1,6 +1,7 @@
 import { asc, eq, inArray } from 'drizzle-orm'
 import { db } from '../../db'
 import { events, roundResults, rounds, rulesets, users, type EventRow, type RoundResultRow, type RoundRow } from '../../db/schema'
+import { activeEntriesFor } from './entries'
 import { POINTS_STD, type CompEvent, type Discipline, type Driver, type EventStatus, type RaceResult, type Round } from './fixtures'
 
 const paragraphs = (s: string) =>
@@ -9,17 +10,31 @@ const paragraphs = (s: string) =>
     .map((p) => p.trim())
     .filter(Boolean)
 
+type ActiveEntry = Awaited<ReturnType<typeof activeEntriesFor>>[number]
+
 type ResultWithUser = RoundResultRow & { username: string | null; displayName: string | null; userNationality: string | null }
 
 /** Drivers with accounts are keyed by account so renames and repeat entries stay one driver. */
 export const driverKey = (r: { userId: number | null; driverName: string }) =>
   r.userId !== null ? `u${r.userId}` : `n:${r.driverName.trim().toLowerCase()}`
 
-function toCompEvent(e: EventRow, rs: RoundRow[], results: ResultWithUser[], ruleset: CompEvent['ruleset']): CompEvent {
+function toCompEvent(
+  e: EventRow,
+  rs: RoundRow[],
+  results: ResultWithUser[],
+  ruleset: CompEvent['ruleset'],
+  entries: ActiveEntry[],
+): CompEvent {
   const status = e.status as EventStatus
   // In a running event, the first round not yet completed is "next".
   const nextIdx = status === 'live' ? rs.findIndex((r) => r.status !== 'completed') : -1
   const drivers: Record<string, Driver> = {}
+  // Approved entries are the entry list; their details are overwritten by any published results below.
+  const approved = entries.filter((x) => x.status === 'approved')
+  for (const x of approved) {
+    const id = driverKey({ userId: x.userId, driverName: x.displayName })
+    drivers[id] = { id, name: x.displayName, handle: x.username, country: x.nationality, team: x.team, car: x.car }
+  }
 
   const mapped: Round[] = rs.map((r, i) => {
     const own = r.resultsPublished ? results.filter((x) => x.roundId === r.id) : []
@@ -67,14 +82,15 @@ function toCompEvent(e: EventRow, rs: RoundRow[], results: ResultWithUser[], rul
     status,
     start: e.startDate,
     end: e.endDate,
-    // Entries come with event registration (milestone 5).
     registration: {
       opens: e.regOpens,
       closes: e.regCloses,
       submissionDeadline: e.submissionDeadline,
       maxEntries: e.maxEntries,
-      entries: 0,
+      entries: entries.length,
+      approved: approved.length,
     },
+    ownerId: e.createdBy,
     rulesetId: e.rulesetId,
     ruleset,
     venueSummary: e.venueSummary,
@@ -84,7 +100,7 @@ function toCompEvent(e: EventRow, rs: RoundRow[], results: ResultWithUser[], rul
     organisers: e.organisers,
     rounds: mapped,
     documents: [],
-    entrants: [],
+    entrants: approved.map((x) => driverKey({ userId: x.userId, driverName: x.displayName })),
     pointsSystem: POINTS_STD.map((p) => p * e.pointsMultiplier),
     drivers,
   }
@@ -119,13 +135,17 @@ async function hydrate(rows: EventRow[]) {
       .from(rulesets)
       .where(inArray(rulesets.id, [...new Set(rows.map((r) => r.rulesetId))])),
   ])
-  const results = await resultsFor(rs.filter((r) => r.resultsPublished).map((r) => r.id))
+  const [results, entries] = await Promise.all([
+    resultsFor(rs.filter((r) => r.resultsPublished).map((r) => r.id)),
+    activeEntriesFor(rows.map((r) => r.id)),
+  ])
   return rows.map((e) =>
     toCompEvent(
       e,
       rs.filter((r) => r.eventId === e.id),
       results,
       names.find((n) => n.id === e.rulesetId) ?? null,
+      entries.filter((x) => x.eventId === e.id),
     ),
   )
 }

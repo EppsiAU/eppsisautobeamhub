@@ -5,16 +5,17 @@ import { usePathname } from 'next/navigation'
 import clsx from 'clsx'
 
 const LINKS = [
-  { href: '/admin', label: 'Events', match: (p: string) => p === '/admin' || p.startsWith('/admin/events') },
-  { href: '/admin/rulesets', label: 'Rulesets', match: (p: string) => p.startsWith('/admin/rulesets') },
-  { href: '/admin/users', label: 'Accounts', match: (p: string) => p.startsWith('/admin/users') },
+  { href: '/admin', label: 'Events', match: (p: string) => p === '/admin' || p.startsWith('/admin/events'), adminOnly: false },
+  { href: '/admin/rulesets', label: 'Rulesets', match: (p: string) => p.startsWith('/admin/rulesets'), adminOnly: true },
+  { href: '/admin/users', label: 'Accounts', match: (p: string) => p.startsWith('/admin/users'), adminOnly: true },
 ]
 
-export function AdminNav() {
+/** Organisers only see Events; rulesets and accounts stay admin-only. */
+export function AdminNav({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname()
   return (
     <nav className="flex flex-wrap gap-1" aria-label="Admin">
-      {LINKS.map((l) => (
+      {LINKS.filter((l) => isAdmin || !l.adminOnly).map((l) => (
         <Link
           key={l.href}
           href={l.href}

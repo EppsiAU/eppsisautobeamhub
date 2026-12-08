@@ -4,9 +4,9 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { notFound, redirect } from 'next/navigation'
 import { and, eq, gt, lt } from 'drizzle-orm'
 import { db } from '../../db'
-import { sessions, users } from '../../db/schema'
+import { events, sessions, users } from '../../db/schema'
 import { hashPassword, verifyPassword } from './password'
-import { OWNER_DISPLAY_NAME, OWNER_USERNAME, type Role } from './account-rules'
+import { canManageEvent, isStaff, OWNER_DISPLAY_NAME, OWNER_USERNAME, toRole, type Role } from './account-rules'
 
 export const SESSION_COOKIE = 'ab_session'
 const SESSION_DAYS = 30
@@ -63,7 +63,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     .innerJoin(users, eq(sessions.userId, users.id))
     .where(and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, new Date())))
     .limit(1)
-  return row ? { ...row, role: row.role === 'admin' ? 'admin' : 'user' } : null
+  return row ? { ...row, role: toRole(row.role) } : null
 })
 
 /** Only allow same-site relative redirects after auth, never `//evil.com` or absolute URLs. */
@@ -80,6 +80,33 @@ export async function requireAdmin(next = '/admin'): Promise<SessionUser> {
   const user = await getCurrentUser()
   if (!user) redirect(`/sign-in?next=${encodeURIComponent(next)}`)
   if (!isAdmin(user)) notFound()
+  return user
+}
+
+/** Gate race control (/admin): admins and organisers. Signed-out visitors go to sign-in; others get a 404. */
+export async function requireStaff(next = '/admin'): Promise<SessionUser> {
+  const user = await getCurrentUser()
+  if (!user) redirect(`/sign-in?next=${encodeURIComponent(next)}`)
+  if (!isStaff(user)) notFound()
+  return user
+}
+
+/** Signed-in user, or a redirect to sign-in. */
+export async function requireUser(next = '/account'): Promise<SessionUser> {
+  const user = await getCurrentUser()
+  if (!user) redirect(`/sign-in?next=${encodeURIComponent(next)}`)
+  return user
+}
+
+/**
+ * Gate one event's admin pages and actions: admins, or the organiser who created it.
+ * Everyone else gets a 404 (so event ids don't leak), as does an event that doesn't exist.
+ */
+export async function requireEventManager(eventId: number, next = '/admin'): Promise<SessionUser> {
+  const user = await requireStaff(next)
+  if (!Number.isInteger(eventId) || eventId <= 0) notFound()
+  const [row] = await db.select({ createdBy: events.createdBy }).from(events).where(eq(events.id, eventId)).limit(1)
+  if (!row || !canManageEvent(user, row.createdBy)) notFound()
   return user
 }
 

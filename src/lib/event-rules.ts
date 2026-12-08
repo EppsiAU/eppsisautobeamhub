@@ -2,9 +2,10 @@
 import { DISCIPLINES, EVENT_STATUSES, type Discipline, type EventStatus } from './fixtures'
 
 export const EVENT_IMAGES = [
-  { src: '/img/hero.png', label: 'Wet circuit at dusk' },
-  { src: '/img/paddock.png', label: 'Paddock' },
-  { src: '/img/hillclimb.png', label: 'Mountain road' },
+  { src: '/img/street-jump.jpg', label: 'Street jump' },
+  { src: '/img/mountain-road.jpg', label: 'Mountain road' },
+  { src: '/img/garage.jpg', label: 'Garage' },
+  { src: '/img/test-grid.jpg', label: 'Test grid' },
 ] as const
 
 /** Admin-uploaded header images are stored in Netlify Blobs and served from this path. */

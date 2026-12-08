@@ -1,12 +1,13 @@
-import { getCurrentUser, isAdmin } from '@/lib/auth'
+import { getCurrentUser } from '@/lib/auth'
+import { isStaff } from '@/lib/account-rules'
 import { saveHeaderImage, sniffImage } from '@/lib/event-images'
 import { IMAGE_MAX_BYTES } from '@/lib/event-rules'
 
 const fail = (error: string, status = 400) => Response.json({ error }, { status })
 
-/** Admin-only: store an event header image and return its path for the event form. */
+/** Admins and organisers only: store an event header image and return its path for the event form. */
 export async function POST(req: Request) {
-  if (!isAdmin(await getCurrentUser())) return fail('Only admins can upload images.', 403)
+  if (!isStaff(await getCurrentUser())) return fail('Only admins and organisers can upload images.', 403)
 
   let file: FormDataEntryValue | null
   try {

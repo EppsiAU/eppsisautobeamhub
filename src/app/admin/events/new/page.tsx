@@ -5,7 +5,7 @@ import { rulesetLabels } from '@/lib/rulesets'
 import { today } from '@/lib/format'
 import { EVENT_IMAGES } from '@/lib/event-rules'
 
-import { requireAdmin } from '@/lib/auth'
+import { requireStaff } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +16,7 @@ const plus = (iso: string, days: number) => {
 }
 
 export default async function NewEventPage() {
-  await requireAdmin('/admin/events/new')
+  await requireStaff('/admin/events/new')
   const rulesets = await rulesetLabels()
   const t = today()
   const start = plus(t, 42)
