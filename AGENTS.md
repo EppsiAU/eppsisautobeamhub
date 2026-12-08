@@ -1,15 +1,17 @@
 # AGENTS.md
 
-Eppsi's Autobeam Hub is a Next.js 16 App Router site on Netlify for running Automation × BeamNG.drive competitions. **Continue from [PLAN.md](./PLAN.md)** — the public surface, accounts, and admin event management are done; events live in the database, everything else (results, drivers, teams, announcements) is still empty placeholders.
+Eppsi's Autobeam Hub is a Next.js 16 App Router site on Netlify for running Automation × BeamNG.drive competitions. **Continue from [PLAN.md](./PLAN.md)** — the public surface, accounts, admin event management, race results and rulesets are done and live in the database; registration, driver/team profiles and announcements are still to come.
 
 ## Layout
 
-- `src/app/` — routes: `/` (home), `/events`, `/events/[slug]`, `/results`, `/tools`, `not-found`, and admin-only `/admin` (events list), `/admin/events/new`, `/admin/events/[id]`, `/admin/users`.
+- `src/app/` — routes: `/` (home), `/events`, `/events/[slug]`, `/results`, `/tools`, `not-found`, and admin-only `/admin` (events list), `/admin/events/new`, `/admin/events/[id]`, `/admin/events/[id]/results`, `/admin/rulesets` (+ `/new`, `/[id]`), `/admin/users`.
 - `src/components/` — `SiteHeader`/`SiteFooter`, shared primitives in `ui.tsx` (StatusBadge, EventCard, PosCell, SectionHeading…), and the interactive client components `EventDirectory`, `ResultsBoard`, `Toolbox`, `RegisterButton`.
-- `src/lib/fixtures.ts` — shared types, the rulesets (reference data), empty `teams`/`drivers`/`announcements` placeholders, and derived helpers (`driverStandings`, `teamStandings`, `careerRankings(events)`, `carFor`). All sample events and people were removed.
-- `src/lib/events.ts` — server-side event queries (`listEvents`, `getEventBySlug`, `getEventForEdit`) mapping `events` + `rounds` rows onto the `CompEvent` shape. Pages using them are `force-dynamic`.
+- `src/lib/fixtures.ts` — shared types, the empty `announcements` placeholder, option lists for rulesets (`ALL_DRIVETRAINS`…), and derived helpers (`driverStandings`, `teamStandings`, `careerRankings(events)`, `getDriver(event, id)`, `driverAcross`, `teamColor`). No sample data.
+- `src/lib/events.ts` — server-side event queries (`listEvents`, `getEventBySlug`, `getEventForEdit`, `getEventResultsForEdit`) mapping `events` + `rounds` + published `round_results` onto the `CompEvent` shape (including `event.drivers`). Pages using them are `force-dynamic`.
+- `src/lib/rulesets.ts` — ruleset queries (`listRulesets`, `getRulesetById`, `rulesetLabels`); `src/lib/ruleset-rules.ts` validates the admin ruleset form.
+- `src/lib/result-rules.ts` — results editor validation (`parseResultsPayload`) and time parsing (`parseDuration`, `parseGap`), shared by client and server.
 - `src/lib/event-rules.ts` — shared event-form validation (`parseEventForm`), `slugify`, header image choices.
-- Admin: server actions in `src/app/actions/admin.ts` (`saveEvent`, `deleteEvent`, `createAccount`, `setRole`, `resetPassword`), components in `src/components/admin/`.
+- Admin: server actions in `src/app/actions/admin.ts` (`saveEvent`, `deleteEvent`, `createAccount`, `setRole`, `resetPassword`), `results.ts` (`saveRoundResults`), `rulesets.ts` (`saveRuleset`, `deleteRuleset`); components in `src/components/admin/` (`EventForm`, `ResultsEditor`, `RulesetForm`…).
 - `src/lib/regs.ts` — pure regulation maths (power cap, tyre width, power-to-weight, eligibility). Keep it pure so server and client can share it.
 - `src/lib/format.ts` — date/time formatting (fixed `en-GB`, UTC to avoid hydration mismatches), `today()` and `daysUntil()` (server-rendered code only).
 - `src/lib/img.ts` — `cdn()` builds Netlify Image CDN URLs; always use it for `/public/img/*` instead of linking originals.
@@ -21,7 +23,7 @@ Eppsi's Autobeam Hub is a Next.js 16 App Router site on Netlify for running Auto
 - Pages are server components; they read `searchParams` (a Promise in Next 16) and pass initial state into client components, which are keyed on those params so in-app links re-initialise them.
 - Styling is Tailwind v4 with theme tokens in `src/app/globals.css` (`ink`, `pit`, `garage`, `line`, `paper`, `dust`, `smoke`, `signal`, `amber`, `green`, `red`). Fonts: Big Shoulders (display, uppercase), Instrument Sans (body), JetBrains Mono (data/labels). Square corners, no rounded cards.
 - Points: `pointsSystem` per event (endurance doubles), +1 fastest lap inside top ten. DNF scores 0.
-- Results store `[driverId, gap]` where the winner's value is total race time in seconds.
+- Results (`round_results`) are stored in finishing order with `time_ms`: the winner's total race time, everyone else's gap to the winner (or `laps_down`). Status is `finished`/`dnf`/`dsq`; DNF and DSQ score 0 and always sort after finishers. The fastest-lap holder carries `fastest_lap_ms`.
 
 ## Non-obvious decisions
 
@@ -33,7 +35,10 @@ Eppsi's Autobeam Hub is a Next.js 16 App Router site on Netlify for running Auto
 - The owner account `EppsiAdmin` (display name "Eppsi") is reserved at sign-up and bootstrapped from the `EPPSI_ADMIN_PASSWORD` env var: signing in with that password creates it as an admin if missing, and restores its admin role/password if they drifted (see `syncOwnerAccount` in `src/lib/auth.ts`). Never log or inline that value.
 - Nationality (`users.nationality`) is an optional flag code from `src/lib/countries.ts` (ISO alpha-2 plus `gb-eng`/`gb-sct`/`gb-wls`/`gb-nir`). Render it with `<Flag code>` from `ui.tsx` (flag-icons SVGs, not emoji). Lucide also exports `Flag`, so alias one when both are needed. Users edit their display name and nationality on `/account` (`updateProfile`); admins can edit others' via `updateAccountDetails`.
 - Uploaded event header images live in Netlify Blobs (`src/lib/event-images.ts`): `POST /api/admin/event-image` stores them (admin-only, format sniffed from bytes, 4 MB max), `/media/event-headers/[key]` serves them, and `cdn()` resizes them like the built-in images. Production writes to `event-headers`; previews and dev write to `event-headers-preview` but can read production's. An upload is deleted once no event uses it.
-- Rounds are replaced wholesale on every event save (delete + insert in a transaction). Round status is `scheduled`/`completed`; the "next" round of an `In progress` event is derived. Results per round aren't stored yet (milestone 8).
+- Rounds are updated in place on every event save (the form sends each round's row id), so results stay attached when rounds are renamed or reordered; removed rounds are deleted with their results. Kept rounds are parked on negative `round` numbers mid-transaction to dodge the `(event_id, round)` unique constraint. Round status is `scheduled`/`completed`; the "next" round of an `In progress` event is derived.
+- Round results are a draft until published (`rounds.results_published`); only published rounds reach public pages. Publishing marks the round completed. Saving a round replaces its result rows wholesale.
+- A result driver is either a linked account (`user_id`; shown with the account's current display name and nationality) or a typed name with an optional flag. Driver ids in `CompEvent` are `u<userId>` or `n:<lowercased name>` so career rankings merge across events. Teams are free-text names on each result (team standings group them case-insensitively, colour from `teamColor`). The entry list on event pages shows classified drivers until registration exists.
+- Rulesets live in the `rulesets` table (id is a readable slug referenced by `events.ruleset_id`, no FK). The five original rulesets were seeded by the `add_rulesets_and_results` migration. Changing a ruleset's version label publishes a new version and requires a change note (prepended to `history`); a ruleset used by any event can't be deleted.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

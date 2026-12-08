@@ -5,17 +5,16 @@ import Link from 'next/link'
 import clsx from 'clsx'
 import {
   careerRankings,
-  carFor,
+  driverAcross,
   driverStandings,
   eventsWithResults,
   getDriver,
-  getTeam,
+  teamColor,
   type CompEvent,
   teamCareerRankings,
   teamStandings,
-  teams,
 } from '@/lib/fixtures'
-import { fmtGap, fmtWeekday } from '@/lib/format'
+import { fmtGap, fmtRaceTime, fmtWeekday } from '@/lib/format'
 import { Flag, PosCell, StatusBadge, TeamSwatch } from './ui'
 
 type View = 'event' | 'drivers' | 'teams'
@@ -151,8 +150,7 @@ export function ResultsBoard({
                 </thead>
                 <tbody>
                   {standings.map((row, i) => {
-                    const d = getDriver(row.driverId)!
-                    const t = getTeam(d.teamId)
+                    const d = getDriver(event, row.driverId)
                     return (
                       <tr key={row.driverId} className="border-b border-line-soft last:border-0 hover:bg-pit">
                         <td className="px-4 py-2.5">
@@ -160,10 +158,10 @@ export function ResultsBoard({
                         </td>
                         <td className="px-4 py-2.5">
                           <span className="flex items-center gap-2.5">
-                            {t && <TeamSwatch color={t.color} />}
+                            {d.team && <TeamSwatch color={teamColor(d.team)} />}
                             <Flag code={d.country} className="text-[13px]" />
                             <span className="font-medium">{d.name}</span>
-                            <span className="font-mono text-[11px] text-smoke">{t?.short ?? 'PRV'}</span>
+                            <span className="truncate text-xs text-smoke">{d.team || 'Privateer'}</span>
                           </span>
                         </td>
                         {event.rounds.length > 1 &&
@@ -171,10 +169,10 @@ export function ResultsBoard({
                             <td key={ri} className="px-2 py-2.5 text-center font-mono text-xs tabular">
                               {p === null ? (
                                 <span className="text-line">·</span>
-                              ) : p === -1 ? (
-                                <span className="text-red">DNF</span>
+                              ) : p < 0 ? (
+                                <span className="text-red">{p === -2 ? 'DSQ' : 'DNF'}</span>
                               ) : (
-                                <span className={p >= 25 ? 'text-signal' : 'text-dust'}>{p}</span>
+                                <span className={p >= event.pointsSystem[0] ? 'text-signal' : 'text-dust'}>{p}</span>
                               )}
                             </td>
                           ))}
@@ -188,10 +186,16 @@ export function ResultsBoard({
             </div>
           )}
 
+          {tab === 'teams' && tStandings.length === 0 && (
+            <p className="mt-5 border border-dashed border-line p-10 text-center text-sm text-dust">
+              No team standings — none of this event’s results list a team.
+            </p>
+          )}
+
           {tab === 'teams' && (
             <ol className="mt-5 grid gap-3">
               {tStandings.map((row, i) => {
-                const t = getTeam(row.teamId)!
+                const t = row
                 const max = tStandings[0].points || 1
                 return (
                   <li key={row.teamId} className="grid grid-cols-[auto_1fr_auto] items-center gap-5 border border-line p-4 md:px-6">
@@ -206,7 +210,7 @@ export function ResultsBoard({
                       </div>
                       <p className="mt-2 truncate text-xs text-smoke">
                         {row.drivers.map((id, j) => {
-                          const d = getDriver(id)
+                          const d = getDriver(event, id)
                           return (
                             <span key={id}>
                               {j > 0 && ' · '}
@@ -253,34 +257,38 @@ export function ResultsBoard({
                   <thead>
                     <tr className="border-b border-line text-left font-mono text-[10px] uppercase tracking-widest text-smoke">
                       <th className={th}>Pos</th>
-                      <th className={th}>No.</th>
                       <th className={th}>Driver</th>
                       <th className={th}>Car</th>
                       <th className={clsx(th, 'text-right')}>Time / Gap</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {round.results!.map(([id, gap], i) => {
-                      const d = getDriver(id)!
-                      const t = getTeam(d.teamId)
+                    {round.results!.map((res, i) => {
+                      const d = getDriver(event, res.driverId)
                       return (
-                        <tr key={id} className="border-b border-line-soft last:border-0 hover:bg-pit">
+                        <tr key={res.driverId} className="border-b border-line-soft last:border-0 hover:bg-pit">
                           <td className="px-4 py-2.5">
-                            {gap === 'DNF' ? <span className="font-mono text-xs text-red">DNF</span> : <PosCell pos={i + 1} />}
+                            {res.status !== 'finished' ? (
+                              <span className="font-mono text-xs text-red">{res.status.toUpperCase()}</span>
+                            ) : (
+                              <PosCell pos={i + 1} />
+                            )}
                           </td>
-                          <td className="px-4 py-2.5 font-mono text-xs text-smoke">#{d.number}</td>
                           <td className="px-4 py-2.5">
                             <span className="flex items-center gap-2.5">
-                              {t && <TeamSwatch color={t.color} />}
+                              {res.team && <TeamSwatch color={teamColor(res.team)} />}
                               <Flag code={d.country} className="text-[13px]" />
-                            <span className="font-medium">{d.name}</span>
-                              {round.fastestLap?.driverId === id && (
-                                <span className="bg-amber/15 px-1.5 py-0.5 font-mono text-[10px] text-amber">FL {round.fastestLap.time}</span>
+                              <span className="font-medium">{d.name}</span>
+                              {res.team && <span className="text-xs text-smoke">{res.team}</span>}
+                              {round.fastestLap?.driverId === res.driverId && (
+                                <span className="bg-amber/15 px-1.5 py-0.5 font-mono text-[10px] text-amber" title="Fastest lap">
+                                  FL {fmtRaceTime(round.fastestLap.timeMs)}
+                                </span>
                               )}
                             </span>
                           </td>
-                          <td className="px-4 py-2.5 text-dust">{carFor(id, event)}</td>
-                          <td className="px-4 py-2.5 text-right font-mono tabular">{fmtGap(gap, i === 0)}</td>
+                          <td className="px-4 py-2.5 text-dust">{res.car || '—'}</td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular">{fmtGap(res, i === 0)}</td>
                         </tr>
                       )
                     })}
@@ -310,8 +318,7 @@ export function ResultsBoard({
               </thead>
               <tbody>
                 {career.map((row, i) => {
-                  const d = getDriver(row.driverId)!
-                  const t = getTeam(d.teamId)
+                  const d = driverAcross(list, row.driverId)
                   return (
                     <tr key={row.driverId} className="border-b border-line-soft last:border-0 hover:bg-pit">
                       <td className="px-4 py-2.5">
@@ -319,10 +326,10 @@ export function ResultsBoard({
                       </td>
                       <td className="px-4 py-2.5">
                         <span className="flex items-center gap-2.5">
-                          {t && <TeamSwatch color={t.color} />}
+                          {d.team && <TeamSwatch color={teamColor(d.team)} />}
                           <Flag code={d.country} className="text-[13px]" />
-                            <span className="font-medium">{d.name}</span>
-                          <span className="font-mono text-[11px] text-smoke">@{d.handle}</span>
+                          <span className="font-medium">{d.name}</span>
+                          {d.handle && <span className="font-mono text-[11px] text-smoke">@{d.handle}</span>}
                         </span>
                       </td>
                       <td className="px-4 py-2.5 text-center font-mono text-xs text-dust tabular">{row.events}</td>
@@ -339,23 +346,28 @@ export function ResultsBoard({
         </div>
       )}
 
+      {view === 'teams' && teamCareer.length === 0 && (
+        <p className="mt-8 border border-dashed border-line p-10 text-center text-sm text-dust">
+          No team rankings yet — they appear once results list the drivers’ teams.
+        </p>
+      )}
+
       {view === 'teams' && (
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           {teamCareer.map((row, i) => {
-            const t = teams.find((x) => x.id === row.teamId)!
+            const t = row
             return (
               <div key={row.teamId} className="relative overflow-hidden border border-line p-6">
                 <span className="absolute inset-y-0 left-0 w-1" style={{ background: t.color }} />
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="font-mono text-[11px] uppercase tracking-widest text-smoke">
-                      #{i + 1} · {t.short} · {t.base}
+                      #{i + 1} · {t.events} event{t.events === 1 ? '' : 's'}
                     </p>
                     <p className="mt-1 font-display text-3xl font-extrabold uppercase leading-none">{t.name}</p>
                   </div>
                   <span className="font-display text-4xl font-black tabular">{row.points}</span>
                 </div>
-                <p className="mt-3 text-sm leading-relaxed text-dust">{t.description}</p>
                 <dl className="mt-5 grid grid-cols-3 border-t border-line-soft pt-4 font-mono text-xs">
                   {[
                     ['Titles', row.titles],

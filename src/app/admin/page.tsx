@@ -1,7 +1,6 @@
 import Link from 'next/link'
-import { ArrowUpRight, CalendarPlus, Pencil } from 'lucide-react'
+import { ArrowUpRight, CalendarPlus, Pencil, Trophy } from 'lucide-react'
 import { listEvents } from '@/lib/events'
-import { getRuleset } from '@/lib/fixtures'
 import { fmtRange } from '@/lib/format'
 import { StatusBadge } from '@/components/ui'
 import { FormMessage } from '@/components/admin/fields'
@@ -27,7 +26,7 @@ export default async function AdminEventsPage({
           <h1 className="font-display text-[clamp(2.75rem,7vw,5rem)] font-black uppercase leading-[0.88]">
             Events <span className="text-dust">desk</span>
           </h1>
-          <p className="mt-3 max-w-xl text-dust">Create events, edit their details and schedules, or take them down.</p>
+          <p className="mt-3 max-w-xl text-dust">Create events, edit their details and schedules, enter race results, or take events down.</p>
         </div>
         <Link
           href="/admin/events/new"
@@ -58,7 +57,7 @@ export default async function AdminEventsPage({
         </div>
       ) : (
         <div className="mt-8 overflow-x-auto border border-line">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="w-full min-w-[860px] text-sm">
             <thead>
               <tr className="border-b border-line bg-pit text-left font-mono text-[10px] uppercase tracking-widest text-smoke">
                 <th className="px-4 py-3 font-normal">Event</th>
@@ -89,7 +88,7 @@ export default async function AdminEventsPage({
                     <td className="px-4 py-3 font-mono text-xs tabular text-dust">
                       {done}/{e.rounds.length}
                     </td>
-                    <td className="px-4 py-3 text-dust">{getRuleset(e.rulesetId)?.name ?? '—'}</td>
+                    <td className="px-4 py-3 text-dust">{e.ruleset?.name ?? '—'}</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
                         <Link
@@ -97,6 +96,12 @@ export default async function AdminEventsPage({
                           className="flex items-center gap-1.5 border border-line px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-widest text-dust hover:border-dust hover:text-paper"
                         >
                           <Pencil className="size-3.5" /> Edit
+                        </Link>
+                        <Link
+                          href={`/admin/events/${e.id}/results`}
+                          className="flex items-center gap-1.5 border border-line px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-widest text-dust hover:border-signal hover:text-signal"
+                        >
+                          <Trophy className="size-3.5" /> Results
                         </Link>
                         <Link
                           href={`/events/${e.slug}`}

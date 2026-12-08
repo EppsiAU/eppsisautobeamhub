@@ -6,13 +6,14 @@ import clsx from 'clsx'
 
 const LINKS = [
   { href: '/admin', label: 'Events', match: (p: string) => p === '/admin' || p.startsWith('/admin/events') },
+  { href: '/admin/rulesets', label: 'Rulesets', match: (p: string) => p.startsWith('/admin/rulesets') },
   { href: '/admin/users', label: 'Accounts', match: (p: string) => p.startsWith('/admin/users') },
 ]
 
 export function AdminNav() {
   const path = usePathname()
   return (
-    <nav className="flex gap-1" aria-label="Admin">
+    <nav className="flex flex-wrap gap-1" aria-label="Admin">
       {LINKS.map((l) => (
         <Link
           key={l.href}

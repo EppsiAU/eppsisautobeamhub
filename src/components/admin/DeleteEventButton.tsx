@@ -8,7 +8,7 @@ export function DeleteEventButton({ id, name }: { id: number; name: string }) {
     <form
       action={deleteEvent}
       onSubmit={(e) => {
-        if (!confirm(`Delete “${name}” and its whole schedule? This can’t be undone.`)) e.preventDefault()
+        if (!confirm(`Delete “${name}” with its whole schedule and results? This can’t be undone.`)) e.preventDefault()
       }}
     >
       <input type="hidden" name="id" value={id} />

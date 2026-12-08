@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowUpRight, Search, SearchX } from 'lucide-react'
-import { DISCIPLINES, getRuleset, type CompEvent, type Discipline, type EventStatus } from '@/lib/fixtures'
+import { DISCIPLINES, type CompEvent, type Discipline, type EventStatus } from '@/lib/fixtures'
 import { fmtDay, fmtMonth, fmtRange, STATUS_LABEL } from '@/lib/format'
 import { StatusBadge } from './ui'
 
@@ -105,7 +105,6 @@ export function EventDirectory({ events, initialStatus }: { events: CompEvent[];
       ) : (
         <ul className="mt-8 border-t border-line">
           {list.map((e, i) => {
-            const rs = getRuleset(e.rulesetId)
             const pct = Math.min(100, Math.round((e.registration.entries / Math.max(1, e.registration.maxEntries)) * 100))
             return (
               <li key={e.slug} className="rise" style={{ animationDelay: `${i * 50}ms` }}>
@@ -137,7 +136,7 @@ export function EventDirectory({ events, initialStatus }: { events: CompEvent[];
                   <div className="text-sm text-dust">
                     <p className="font-mono text-xs tabular text-paper">{fmtRange(e.start, e.end)}</p>
                     <p className="mt-1">
-                      {rs?.name} <span className="text-smoke">{rs?.version}</span>
+                      {e.ruleset?.name} <span className="text-smoke">{e.ruleset?.version}</span>
                     </p>
                   </div>
                   <div className="col-start-2 md:col-start-auto">

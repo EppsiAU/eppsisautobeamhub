@@ -1,11 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ArrowRight, Calendar, Download, FileText, Flag, MapPin, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Calendar, Download, FileText, Flag, MapPin, Pencil, Trophy, Users } from 'lucide-react'
 import clsx from 'clsx'
-import { carFor, driverStandings, getDriver, getRuleset, getTeam, rulesets } from '@/lib/fixtures'
+import { carFor, driverStandings, getDriver, teamColor } from '@/lib/fixtures'
 import { getEventBySlug } from '@/lib/events'
-import { daysUntil, fmtDate, fmtGap, fmtRange, fmtWeekday } from '@/lib/format'
+import { getRulesetById } from '@/lib/rulesets'
+import { getCurrentUser, isAdmin } from '@/lib/auth'
+import { daysUntil, fmtDate, fmtGap, fmtRaceTime, fmtRange, fmtWeekday } from '@/lib/format'
 import { cdn } from '@/lib/img'
 import { Eyebrow, Flag as NationFlag, PosCell, StatusBadge, TeamSwatch } from '@/components/ui'
 import { RegisterButton } from '@/components/RegisterButton'
@@ -22,9 +24,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params
   const event = await getEventBySlug(slug)
   if (!event) notFound()
-  const rs = getRuleset(event.rulesetId) ?? rulesets[0]
+  const [rs, viewer] = await Promise.all([getRulesetById(event.rulesetId), getCurrentUser()])
   const latest = [...event.rounds].reverse().find((r) => r.results)
   const standings = driverStandings(event)
+  // Until online registration exists, the entry list shows everyone with a published result.
+  const grid = event.entrants.length ? event.entrants : standings.filter((s) => s.starts > 0).map((s) => s.driverId)
   const reg = event.registration
   const pct = Math.min(100, Math.round((reg.entries / Math.max(1, reg.maxEntries)) * 100))
 
@@ -38,6 +42,22 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <Link href="/events" className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-dust hover:text-paper">
             <ArrowLeft className="size-4" /> Event directory
           </Link>
+          {isAdmin(viewer) && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link
+                href={`/admin/events/${event.id}/results`}
+                className="inline-flex items-center gap-2 border border-signal bg-ink/70 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-signal hover:bg-signal hover:text-ink"
+              >
+                <Trophy className="size-3.5" /> Enter results
+              </Link>
+              <Link
+                href={`/admin/events/${event.id}`}
+                className="inline-flex items-center gap-2 border border-line bg-ink/70 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-dust hover:border-dust hover:text-paper"
+              >
+                <Pencil className="size-3.5" /> Edit event
+              </Link>
+            </div>
+          )}
           <div className="mt-16 flex flex-wrap items-center gap-3 md:mt-24">
             <StatusBadge status={event.status} />
             <span className="font-mono text-[11px] uppercase tracking-widest text-dust">
@@ -91,7 +111,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             </h2>
             <ol className="mt-6 border-t border-line">
               {event.rounds.map((r) => {
-                const winner = r.results ? getDriver(r.results[0][0]) : undefined
+                const winner = r.results?.[0]?.status === 'finished' ? getDriver(event, r.results[0].driverId) : undefined
                 return (
                   <li
                     key={r.round}
@@ -164,27 +184,32 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                     </tr>
                   </thead>
                   <tbody>
-                    {latest.results.map(([id, gap], i) => {
-                      const d = getDriver(id)!
-                      const t = getTeam(d.teamId)
+                    {latest.results.map((res, i) => {
+                      const d = getDriver(event, res.driverId)
                       return (
-                        <tr key={id} className="border-b border-line-soft last:border-0">
+                        <tr key={res.driverId} className="border-b border-line-soft last:border-0">
                           <td className="px-4 py-2.5">
-                            {gap === 'DNF' ? <span className="font-mono text-xs text-red">DNF</span> : <PosCell pos={i + 1} />}
+                            {res.status !== 'finished' ? (
+                              <span className="font-mono text-xs text-red">{res.status.toUpperCase()}</span>
+                            ) : (
+                              <PosCell pos={i + 1} />
+                            )}
                           </td>
                           <td className="px-4 py-2.5">
                             <span className="flex items-center gap-2.5">
-                              {t && <TeamSwatch color={t.color} />}
+                              {res.team && <TeamSwatch color={teamColor(res.team)} />}
+                              <NationFlag code={d.country} className="text-[13px]" />
                               <span className="font-medium">{d.name}</span>
-                              {latest.fastestLap?.driverId === id && (
+                              {res.team && <span className="hidden text-xs text-smoke sm:inline">{res.team}</span>}
+                              {latest.fastestLap?.driverId === res.driverId && (
                                 <span className="bg-amber/15 px-1.5 py-0.5 font-mono text-[10px] text-amber" title="Fastest lap">
-                                  FL {latest.fastestLap.time}
+                                  FL {fmtRaceTime(latest.fastestLap.timeMs)}
                                 </span>
                               )}
                             </span>
                           </td>
-                          <td className="px-4 py-2.5 text-dust">{carFor(id, event)}</td>
-                          <td className="px-4 py-2.5 text-right font-mono tabular">{fmtGap(gap, i === 0)}</td>
+                          <td className="px-4 py-2.5 text-dust">{res.car || '—'}</td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular">{fmtGap(res, i === 0)}</td>
                         </tr>
                       )
                     })}
@@ -195,6 +220,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           )}
 
           {/* Regulations */}
+          {rs && (
           <section>
             <Eyebrow>Technical regulations</Eyebrow>
             <div className="mt-3 flex flex-wrap items-baseline gap-3">
@@ -241,30 +267,34 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               </Link>
             </div>
           </section>
+          )}
 
           {/* Entry list */}
           <section>
             <Eyebrow>Entry list</Eyebrow>
             <h2 className="mt-3 font-display text-4xl font-extrabold uppercase">
-              {event.entrants.length ? `${event.entrants.length} approved` : 'Grid is empty'}
+              {event.entrants.length
+                ? `${event.entrants.length} approved`
+                : grid.length
+                  ? `${grid.length} driver${grid.length === 1 ? '' : 's'} classified`
+                  : 'Grid is empty'}
             </h2>
-            {event.entrants.length ? (
+            {grid.length ? (
               <ul className="mt-6 grid gap-px border border-line bg-line sm:grid-cols-2">
-                {event.entrants.map((id) => {
-                  const d = getDriver(id)!
-                  const t = getTeam(d.teamId)
+                {grid.map((id, n) => {
+                  const d = getDriver(event, id)
                   const st = standings.find((s) => s.driverId === id)
                   return (
                     <li key={id} className="flex items-center gap-4 bg-ink px-4 py-3.5">
-                      <span className="w-10 font-display text-2xl font-black text-smoke tabular">#{d.number}</span>
+                      <span className="w-10 font-display text-2xl font-black text-smoke tabular">{n + 1}</span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">
                           <NationFlag code={d.country} className="mr-1.5 align-[-1px] text-[13px]" />
                           {d.name}
                         </p>
                         <p className="flex items-center gap-1.5 truncate text-xs text-dust">
-                          {t && <TeamSwatch color={t.color} className="h-2.5" />}
-                          {t?.name ?? 'Privateer'} · {carFor(id, event)}
+                          {d.team && <TeamSwatch color={teamColor(d.team)} className="h-2.5" />}
+                          {d.team || 'Privateer'} · {carFor(id, event)}
                         </p>
                       </div>
                       {st && st.starts > 0 && <span className="font-mono text-xs text-dust tabular">{st.points} pts</span>}
@@ -300,7 +330,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                   ['Opens', fmtDate(reg.opens)],
                   ['Closes', fmtDate(reg.closes)],
                   ['Vehicle files due', fmtDate(reg.submissionDeadline)],
-                  ['Game version', rs.gameVersion],
+                  ...(rs?.gameVersion ? [['Game version', rs.gameVersion]] : []),
                 ].map(([k, v]) => (
                   <div key={k} className="flex justify-between gap-4 border-b border-line-soft pb-3">
                     <dt className="text-smoke">{k}</dt>
@@ -340,7 +370,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             <Link href={`/results?event=${event.slug}`} className="group block border border-line p-6 hover:border-dust/50">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-smoke">Championship leader</p>
               <p className="mt-2 font-display text-3xl font-extrabold uppercase leading-none">
-                {getDriver(standings[0].driverId)?.name}
+                {getDriver(event, standings[0].driverId).name}
               </p>
               <p className="mt-1 text-sm text-dust">
                 {standings[0].points} pts · {standings[0].wins} win{standings[0].wins === 1 ? '' : 's'}

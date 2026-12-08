@@ -2,12 +2,12 @@
 
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { and, eq, like, ne, or } from 'drizzle-orm'
+import { and, eq, inArray, like, ne, or, sql } from 'drizzle-orm'
 import { db } from '../../../db'
-import { events, rounds, sessions, users } from '../../../db/schema'
+import { events, rounds, rulesets, sessions, users } from '../../../db/schema'
 import { requireAdmin } from '@/lib/auth'
 import { hashPassword } from '@/lib/password'
-import { parseEventForm, uploadedImageKey } from '@/lib/event-rules'
+import { parseEventForm, uploadedImageKey, type RoundInput } from '@/lib/event-rules'
 import { deleteHeaderImageIfUnused, headerImageExists } from '@/lib/event-images'
 import { checkDisplayName, checkNationality, checkPassword, checkUsername, OWNER_USERNAME } from '@/lib/account-rules'
 
@@ -54,17 +54,18 @@ export async function saveEvent(_prev: FormState, form: FormData): Promise<FormS
   // Remember the old header so a replaced upload can be removed after saving.
   const [previous] = id ? await db.select({ image: events.image }).from(events).where(eq(events.id, id)).limit(1) : []
 
+  const [ruleset] = await db.select({ id: rulesets.id }).from(rulesets).where(eq(rulesets.id, fields.rulesetId)).limit(1)
+  if (!ruleset) return { error: 'That ruleset no longer exists — pick another.' }
+
   const slug = await uniqueSlug(wantedSlug, id)
-  const roundRows = (eventId: number) =>
-    roundList.map((r, i) => ({
-      eventId,
-      round: i + 1,
-      name: r.name,
-      venue: r.venue,
-      date: r.date,
-      laps: r.laps,
-      status: r.completed ? 'completed' : 'scheduled',
-    }))
+  const roundValues = (r: RoundInput, i: number) => ({
+    round: i + 1,
+    name: r.name,
+    venue: r.venue,
+    date: r.date,
+    laps: r.laps,
+    status: r.completed ? 'completed' : 'scheduled',
+  })
 
   let savedId: number
   if (id) {
@@ -75,8 +76,25 @@ export async function saveEvent(_prev: FormState, form: FormData): Promise<FormS
         .where(eq(events.id, id))
         .returning({ id: events.id })
       if (!row) return false
-      await tx.delete(rounds).where(eq(rounds.eventId, id))
-      await tx.insert(rounds).values(roundRows(id))
+      // Rounds are updated in place (not replaced) so their results stay attached.
+      const existing = new Set(
+        (await tx.select({ id: rounds.id }).from(rounds).where(eq(rounds.eventId, id))).map((r) => r.id),
+      )
+      const kept = new Set<number>()
+      for (const r of roundList) if (r.id !== null && existing.has(r.id) && !kept.has(r.id)) kept.add(r.id)
+      const removed = [...existing].filter((rid) => !kept.has(rid))
+      if (removed.length) await tx.delete(rounds).where(inArray(rounds.id, removed))
+      // Park kept rounds on unique negative numbers so renumbering can't collide with (event, round).
+      if (kept.size) await tx.update(rounds).set({ round: sql`-${rounds.id}` }).where(eq(rounds.eventId, id))
+      const used = new Set<number>()
+      for (const [i, r] of roundList.entries()) {
+        if (r.id !== null && kept.has(r.id) && !used.has(r.id)) {
+          used.add(r.id)
+          await tx.update(rounds).set(roundValues(r, i)).where(eq(rounds.id, r.id))
+        } else {
+          await tx.insert(rounds).values({ eventId: id, ...roundValues(r, i) })
+        }
+      }
       return true
     })
     if (!ok) return { error: 'That event no longer exists.' }
@@ -87,7 +105,7 @@ export async function saveEvent(_prev: FormState, form: FormData): Promise<FormS
         .insert(events)
         .values({ ...fields, slug, createdBy: admin.id })
         .returning({ id: events.id })
-      await tx.insert(rounds).values(roundRows(row.id))
+      await tx.insert(rounds).values(roundList.map((r, i) => ({ eventId: row.id, ...roundValues(r, i) })))
       return row.id
     })
   }

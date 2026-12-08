@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useState } from 'react'
 import { ArrowDown, ArrowUp, LoaderCircle, Plus, Save, Trash2 } from 'lucide-react'
 import { saveEvent, type FormState } from '@/app/actions/admin'
-import { DISCIPLINES, EVENT_STATUSES, rulesets } from '@/lib/fixtures'
+import { DISCIPLINES, EVENT_STATUSES } from '@/lib/fixtures'
 import { STATUS_LABEL } from '@/lib/format'
 import { BLURB_MAX, NAME_MAX, ROUNDS_MAX, slugify } from '@/lib/event-rules'
 import { Field, Fieldset, FormMessage, inputCls, Select, TextArea } from './fields'
@@ -30,10 +30,10 @@ export type EventFormValues = {
   description: string
   organisers: string
   doublePoints: boolean
-  rounds: { name: string; venue: string; date: string; laps: number | null; completed: boolean }[]
+  rounds: { id: number | null; name: string; venue: string; date: string; laps: number | null; completed: boolean; results: number }[]
 }
 
-type RoundDraft = { key: number; name: string; venue: string; date: string; laps: string; completed: boolean }
+type RoundDraft = { key: number; id: number | null; name: string; venue: string; date: string; laps: string; completed: boolean; results: number }
 
 let nextKey = 1
 const draft = (r: Omit<RoundDraft, 'key'>): RoundDraft => ({ ...r, key: nextKey++ })
@@ -45,7 +45,9 @@ const addDays = (iso: string, days: number) => {
   return d.toISOString().slice(0, 10)
 }
 
-export function EventForm({ initial }: { initial: EventFormValues }) {
+export type RulesetOption = { id: string; name: string; version: string }
+
+export function EventForm({ initial, rulesets }: { initial: EventFormValues; rulesets: RulesetOption[] }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveEvent, {})
   const [name, setName] = useState(initial.name)
   const [slug, setSlug] = useState(initial.slug)
@@ -70,6 +72,8 @@ export function EventForm({ initial }: { initial: EventFormValues }) {
       return [
         ...rs,
         draft({
+          id: null,
+          results: 0,
           name: `Round ${rs.length + 1}`,
           venue: last?.venue ?? '',
           date: last ? addDays(last.date, 14) : initial.startDate,
@@ -80,7 +84,7 @@ export function EventForm({ initial }: { initial: EventFormValues }) {
     })
 
   const roundsJson = JSON.stringify(
-    rounds.map(({ name, venue, date, laps, completed }) => ({ name, venue, date, laps, completed })),
+    rounds.map(({ id, name, venue, date, laps, completed }) => ({ id, name, venue, date, laps, completed })),
   )
 
   return (
@@ -165,6 +169,7 @@ export function EventForm({ initial }: { initial: EventFormValues }) {
           name="rulesetId"
           defaultValue={initial.rulesetId}
           options={rulesets.map((r) => ({ value: r.id, label: `${r.name} · ${r.version}` }))}
+          hint={rulesets.length ? 'Add or edit rulesets under Rulesets in the admin menu.' : 'No rulesets yet — create one under Rulesets first.'}
         />
         <label className="flex items-start gap-3 border border-line bg-ink p-4">
           <input type="checkbox" name="doublePoints" defaultChecked={initial.doublePoints} className="mt-1 size-4 accent-signal" />
@@ -210,7 +215,10 @@ export function EventForm({ initial }: { initial: EventFormValues }) {
         />
       </Fieldset>
 
-      <Fieldset title="Schedule" intro="Rounds are numbered in the order listed. Tick a round once it has been run.">
+      <Fieldset
+        title="Schedule"
+        intro="Rounds are numbered in the order listed. Tick a round once it has been run — publishing its results does this for you."
+      >
         {rounds.length === 0 && (
           <p className="border border-dashed border-line p-6 text-center text-sm text-dust">No rounds yet — add the first one.</p>
         )}
@@ -226,7 +234,13 @@ export function EventForm({ initial }: { initial: EventFormValues }) {
                   <IconBtn label="Move down" disabled={i === rounds.length - 1} onClick={() => move(i, 1)}>
                     <ArrowDown className="size-4" />
                   </IconBtn>
-                  <IconBtn label={`Remove round ${i + 1}`} onClick={() => setRounds((rs) => rs.filter((x) => x.key !== r.key))}>
+                  <IconBtn
+                    label={`Remove round ${i + 1}`}
+                    onClick={() => {
+                      if (r.results && !confirm(`Remove ${r.name || `round ${i + 1}`}? Its ${r.results} saved result${r.results === 1 ? '' : 's'} will be deleted when you save.`)) return
+                      setRounds((rs) => rs.filter((x) => x.key !== r.key))
+                    }}
+                  >
                     <Trash2 className="size-4" />
                   </IconBtn>
                 </div>
@@ -246,6 +260,11 @@ export function EventForm({ initial }: { initial: EventFormValues }) {
                 />
                 Completed
               </label>
+              {r.results > 0 && (
+                <span className="ml-4 font-mono text-[10px] uppercase tracking-widest text-smoke">
+                  {r.results} result{r.results === 1 ? '' : 's'} saved
+                </span>
+              )}
             </li>
           ))}
         </ol>

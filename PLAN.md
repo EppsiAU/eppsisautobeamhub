@@ -13,13 +13,13 @@ The work is staged so each milestone ships something usable on its own. Mileston
 - All data comes from `src/lib/fixtures.ts`.
 
 ## 2. Data model on Netlify Database — partly done
-- Done: `users.role`, `events`, `rounds` tables; public event pages read from the database. All sample fixture data (events, drivers, teams, results, announcements) was removed at the owner's request, so there is nothing to seed.
+- Done: `users.role`, `events`, `rounds`, `round_results`, `rulesets` tables; public pages read from the database. All sample fixture data (events, drivers, teams, results, announcements) was removed at the owner's request, so there is nothing to seed.
 - Drizzle schema in `db/schema.ts`: `rulesets` + `ruleset_versions`, `events`, `rounds`, `round_results`, `drivers`, `teams`, `team_members`, `announcements`, `documents`, `event_entries`.
 - Seed script that loads the current fixtures.
 - Swap `src/lib/fixtures.ts` exports for server-side queries (React Server Components / route handlers). Keep standings and ranking calculations in `src/lib` so they run on query results.
 
 ## 3. Remaining public screens
-- Technical regulations library: reusable rulesets, event-specific overrides, version history with change notes, downloadable PDFs.
+- Technical regulations library: public ruleset pages (rulesets and version history are already in the database), event-specific overrides, downloadable PDFs.
 - Driver directory and driver profiles (team, history, results).
 - Team directory and team profiles (logo, description, members, history).
 - Documents & announcements hub: central repository filtered by event and type, official announcements archive, Discord links.
@@ -47,8 +47,8 @@ The work is staged so each milestone ships something usable on its own. Mileston
 - Done: admins create, edit and delete events and their round schedules at `/admin` (double-points toggle for scoring), with built-in or uploaded header images (Blobs).
 - Manage registrations; approve or reject vehicle submissions with notes.
 - Publish announcements; upload documents.
-- Enter results manually per round and publish them (draft → published).
-- Manage rulesets and publish new versions.
+- Done: enter results manually per round at `/admin/events/[id]/results` (accounts or typed names, team, car, time/gap, DNF/DSQ, fastest lap) and publish them (draft → published).
+- Done: create, edit, duplicate and delete rulesets at `/admin/rulesets`; changing the version publishes a new revision with a change note.
 
 ## 9. Administration & security
 - Done: `admin` vs `user` role on `users`, admin account management at `/admin/users` (create accounts, promote/demote, reset passwords).
